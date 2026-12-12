@@ -77,7 +77,7 @@ class AdministrationModelTest
         assertEquals(logo.hashCode(), same.hashCode());
         assertNotEquals(logo, new LogoInput("ci.png", new byte[] { 1, 2, 4 }));
         assertNotEquals(logo, new LogoInput("wiki.png", new byte[] { 1, 2, 3 }));
-        assertNotEquals(logo, "ci.png");
+        assertNotEquals(logo, new Object());
         // The content is binary and may be large: only its size is useful in a log.
         assertEquals("LogoInput[fileName=ci.png, content=3 bytes]", logo.toString());
     }
