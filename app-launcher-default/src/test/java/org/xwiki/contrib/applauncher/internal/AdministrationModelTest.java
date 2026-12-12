@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -61,6 +62,24 @@ class AdministrationModelTest
         assertArrayEquals(new byte[] { 1, 2, 3 }, logo.content());
         logo.content()[1] = 9;
         assertArrayEquals(new byte[] { 1, 2, 3 }, logo.content());
+    }
+
+    /**
+     * Regression test: two identical logos were different, the record comparing the references of their arrays.
+     */
+    @Test
+    void logoInputComparesTheContent()
+    {
+        LogoInput logo = new LogoInput("ci.png", new byte[] { 1, 2, 3 });
+        LogoInput same = new LogoInput("ci.png", new byte[] { 1, 2, 3 });
+
+        assertEquals(logo, same);
+        assertEquals(logo.hashCode(), same.hashCode());
+        assertNotEquals(logo, new LogoInput("ci.png", new byte[] { 1, 2, 4 }));
+        assertNotEquals(logo, new LogoInput("wiki.png", new byte[] { 1, 2, 3 }));
+        assertNotEquals(logo, "ci.png");
+        // The content is binary and may be large: only its size is useful in a log.
+        assertEquals("LogoInput[fileName=ci.png, content=3 bytes]", logo.toString());
     }
 
     @Test

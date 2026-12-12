@@ -19,6 +19,9 @@
  */
 package org.xwiki.contrib.applauncher.internal;
 
+import java.util.Arrays;
+import java.util.Objects;
+
 /**
  * A logo uploaded by an administrator, before validation.
  *
@@ -47,5 +50,25 @@ public record LogoInput(String fileName, byte[] content)
     public byte[] content()
     {
         return this.content.clone();
+    }
+
+    // A record compares the references of its arrays, not what they hold.
+    @Override
+    public boolean equals(Object other)
+    {
+        return other instanceof LogoInput logo && Objects.equals(this.fileName, logo.fileName)
+            && Arrays.equals(this.content, logo.content);
+    }
+
+    @Override
+    public int hashCode()
+    {
+        return Objects.hash(this.fileName, Arrays.hashCode(this.content));
+    }
+
+    @Override
+    public String toString()
+    {
+        return "LogoInput[fileName=%s, content=%d bytes]".formatted(this.fileName, this.content.length);
     }
 }
