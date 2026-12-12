@@ -1,0 +1,13 @@
+.runTransformations
+.#-----------------------------------------------------
+.input|xwiki/2.1
+.#-----------------------------------------------------
+{{app-launcher source="selection"/}}
+
+{{app-launcher source="selection" apps="" title="Nothing"/}}
+
+{{app-launcher source="selection" apps="archived,deleted" title="Nothing available"/}}
+.#-----------------------------------------------------
+.expect|xhtml/1.0
+.#-----------------------------------------------------
+.#-----------------------------------------------------

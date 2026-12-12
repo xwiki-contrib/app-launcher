@@ -1,0 +1,362 @@
+/*
+ * See the NOTICE file distributed with this work for additional
+ * information regarding copyright ownership.
+ *
+ * This is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU Lesser General Public License as
+ * published by the Free Software Foundation; either version 2.1 of
+ * the License, or (at your option) any later version.
+ *
+ * This software is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this software; if not, write to the Free
+ * Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA
+ * 02110-1301 USA, or see the FSF site: http://www.fsf.org.
+ */
+/*
+ * App Launcher blocks. Colors are inherited from the skin (text color, link color) or semi-transparent, so that the
+ * blocks fit both light and dark color themes.
+ */
+.app-launcher-block {
+  margin: 0 0 1.5em;
+}
+
+.app-launcher-block .app-launcher-title {
+  margin: 0 0 .75em;
+  font-size: 1.15em;
+  font-weight: bold;
+}
+
+/* Common markup of the three display modes */.app-launcher-block ul.app-launcher-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9em, 1fr));
+  gap: .75em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.app-launcher-block .app-launcher-card {
+  position: relative;
+  margin: 0;
+  padding: 0;
+}
+
+/* The link generated for an external URL is wrapped in a span: let the card fill the grid cell. */
+.app-launcher-block .app-launcher-card > span.wikiexternallink {
+  display: block;
+  height: 100%;
+  padding: 0;
+  /* Keep the external link icon of the skin, inside the card. */
+  background-position: right 4px bottom 4px;
+}
+
+.app-launcher-icons.app-launcher-block .app-launcher-card > span.wikiexternallink {
+  background-image: none;
+}
+
+.app-launcher-block .app-launcher-card a.app-launcher-card-link,
+.app-launcher-block .app-launcher-card a.app-launcher-card-link:hover {
+  text-decoration: none;
+}
+
+.app-launcher-block a.app-launcher-card-link,
+.app-launcher-block .app-launcher-add .app-launcher-manage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .5em;
+  width: 100%;
+  height: 100%;
+  padding: 2.5em .5em .85em;
+  border: 1px solid rgba(127, 127, 127, .35);
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+  text-align: center;
+  text-decoration: none;
+}
+
+.app-launcher-block a.app-launcher-card-link:hover,
+.app-launcher-block .app-launcher-add .app-launcher-manage:hover {
+  background-color: rgba(127, 127, 127, .1);
+  text-decoration: none;
+}
+
+.app-launcher-block a.app-launcher-card-link:focus-visible,
+.app-launcher-block .app-launcher-add .app-launcher-manage:focus-visible,
+.app-launcher-block .app-launcher-card-button:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+
+.app-launcher-block .app-launcher-card-icon,
+.app-launcher-info-dialog .app-launcher-card-icon,
+.app-launcher-block .app-launcher-add-symbol {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.app-launcher-block .app-launcher-add .app-launcher-manage {
+  border-style: dashed;
+  /* A tile, not an inline link: XWiki underlines the links of the content with a rule based on an id. */
+  text-decoration: none !important;
+}
+
+.app-launcher-block .app-launcher-add-symbol {
+  font-size: 2em;
+  line-height: 48px;
+}
+
+.app-launcher-block .app-launcher-card-name {
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+/* Information and star buttons, added by favorites.js */
+.app-launcher-block .app-launcher-card-buttons {
+  position: absolute;
+  top: .25em;
+  right: .25em;
+  display: flex;
+  gap: .25em;
+}
+
+.app-launcher-block .app-launcher-card-button {
+  width: 2em;
+  height: 2em;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: transparent;
+  line-height: 2em;
+}
+
+.app-launcher-block .app-launcher-card-button:hover {
+  background-color: rgba(127, 127, 127, .2);
+}
+
+.app-launcher-block .app-launcher-card-button[hidden],
+.app-launcher-info-dialog [hidden] {
+  display: none;
+}
+
+.app-launcher-block .app-launcher-info {
+  font-family: serif;
+  font-weight: bold;
+  font-style: italic;
+}
+
+.app-launcher-block .app-launcher-info,
+.app-launcher-block .app-launcher-star {
+  /* Larger symbols in buttons of the same size, so that the names keep their room. */
+  width: 1.6em;
+  height: 1.6em;
+  font-size: 1.25em;
+  line-height: 1.6em;
+}
+
+.app-launcher-block .app-launcher-star[aria-disabled="true"] {
+  opacity: .45;
+  cursor: default;
+}
+
+/* Tiles: the buttons appear on hover and keyboard focus, and are always shown on touch screens. */
+@media (hover: hover) {
+  .app-launcher-cards.app-launcher-block .app-launcher-card-buttons {
+    opacity: 0;
+  }
+
+  .app-launcher-cards.app-launcher-block .app-launcher-card:hover .app-launcher-card-buttons,
+  .app-launcher-cards.app-launcher-block .app-launcher-card:focus-within .app-launcher-card-buttons {
+    opacity: 1;
+  }
+}
+
+/* Bar: horizontal cards, buttons always visible */
+.app-launcher-bar.app-launcher-block ul.app-launcher-cards {
+  grid-template-columns: repeat(auto-fill, minmax(16em, 1fr));
+}
+
+.app-launcher-bar.app-launcher-block a.app-launcher-card-link,
+.app-launcher-bar.app-launcher-block .app-launcher-add .app-launcher-manage {
+  flex-direction: row;
+  padding: .65em;
+  text-align: left;
+}
+
+.app-launcher-bar.app-launcher-block a.app-launcher-card-link {
+  padding-right: 5em;
+}
+
+.app-launcher-bar.app-launcher-block .app-launcher-card-buttons {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* The buttons are on the right, in the middle: the icon of the external links goes above them. */
+.app-launcher-bar.app-launcher-block .app-launcher-card > span.wikiexternallink {
+  background-position: right 4px top 4px;
+}
+
+/* Icons: small logos only; the name stays readable by screen readers. */
+.app-launcher-icons.app-launcher-block ul.app-launcher-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5em;
+}
+
+.app-launcher-icons.app-launcher-block a.app-launcher-card-link,
+.app-launcher-icons.app-launcher-block .app-launcher-add .app-launcher-manage {
+  padding: .25em;
+}
+
+.app-launcher-icons.app-launcher-block .app-launcher-card-icon,
+.app-launcher-icons.app-launcher-block .app-launcher-add-symbol {
+  width: 32px;
+  height: 32px;
+}
+
+.app-launcher-icons.app-launcher-block .app-launcher-add-symbol {
+  line-height: 32px;
+}
+
+.app-launcher-icons.app-launcher-block .app-launcher-card-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+/* Information window */
+.app-launcher-dialog.app-launcher-info-dialog .app-launcher-dialog-header {
+  justify-content: flex-start;
+}
+
+.app-launcher-info-dialog h2 {
+  overflow-wrap: anywhere;
+}
+
+.app-launcher-info-dialog .app-launcher-info-list {
+  margin: .75em 0 0;
+  overflow-wrap: anywhere;
+}
+
+.app-launcher-info-dialog .app-launcher-info-list dd {
+  margin-bottom: .75em;
+}
+
+/* Initial displayed when a shortcut has no logo: white text on dark backgrounds (contrast ratio above 4.5). */
+.app-launcher-initial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3em;
+  font-weight: bold;
+  color: #fff;
+}
+
+.app-launcher-initial-0 { background-color: #3d5a80; }
+.app-launcher-initial-1 { background-color: #2b59c3; }
+.app-launcher-initial-2 { background-color: #2f6f4f; }
+.app-launcher-initial-3 { background-color: #6b46c1; }
+.app-launcher-initial-4 { background-color: #9c4221; }
+.app-launcher-initial-5 { background-color: #8a5a00; }
+.app-launcher-initial-6 { background-color: #b0306a; }
+.app-launcher-initial-7 { background-color: #4a5568; }
+
+/* Windows. The background color is set by the scripts from the page. */
+dialog.app-launcher-dialog {
+  width: min(42em, calc(100vw - 2em));
+  max-height: calc(100vh - 2em);
+  overflow: auto;
+  padding: 0;
+  border: 1px solid rgba(127, 127, 127, .5);
+  border-radius: 8px;
+  color: inherit;
+  background-color: #fff;
+}
+
+dialog.app-launcher-dialog::backdrop {
+  background-color: rgba(0, 0, 0, .5);
+}
+
+.app-launcher-dialog .app-launcher-dialog-header,
+.app-launcher-dialog .app-launcher-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  padding: .75em 1em;
+}
+
+.app-launcher-dialog .app-launcher-dialog-header {
+  border-bottom: 1px solid rgba(127, 127, 127, .35);
+}
+
+.app-launcher-dialog .app-launcher-dialog-header h2 {
+  margin: 0;
+  font-size: 1.25em;
+}
+
+.app-launcher-dialog .app-launcher-dialog-body {
+  padding: 0 1em .75em;
+}
+
+.app-launcher-dialog .app-launcher-dialog-footer {
+  border-top: 1px solid rgba(127, 127, 127, .35);
+}
+
+.app-launcher-dialog .app-launcher-dialog-status {
+  margin: 0;
+}
+
+.app-launcher-dialog .app-launcher-dialog-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5em;
+}
+
+/* "Recommended" badge, on the cards of the Applications page */
+.app-launcher-block .app-launcher-badge {
+  display: inline-block;
+  padding: 0 .5em;
+  border: 1px solid currentColor;
+  border-radius: 1em;
+  font-size: .75em;
+  font-weight: normal;
+  line-height: 1.6;
+}
+
+/* Label put on a shortcut by an administrator: same shape as the badge, filled and neutral */
+.app-launcher-block .app-launcher-badge-label {
+  border-color: transparent;
+  background: rgba(128, 128, 128, .22);
+}
+
+/* "New" badge: filled and contrasted, it takes the place of the label on the tile */
+.app-launcher-block .app-launcher-badge-new {
+  border-color: transparent;
+  background: #1e6b3a;
+  color: #fff;
+}
+
+/* Name and badge of a card, one above the other */
+.app-launcher-block .app-launcher-card-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .2em;
+  min-width: 0;
+}

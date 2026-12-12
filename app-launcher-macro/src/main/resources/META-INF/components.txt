@@ -1,0 +1,8 @@
+org.xwiki.contrib.applauncher.internal.macro.BarShortcutLayout
+org.xwiki.contrib.applauncher.internal.macro.CardsShortcutLayout
+org.xwiki.contrib.applauncher.internal.macro.IconsShortcutLayout
+org.xwiki.contrib.applauncher.internal.macro.AppLauncherBlockRenderer
+org.xwiki.contrib.applauncher.internal.macro.AppLauncherMacro
+org.xwiki.contrib.applauncher.internal.macro.ScriptLabels
+org.xwiki.contrib.applauncher.internal.macro.FavoritesBlockRenderer
+org.xwiki.contrib.applauncher.internal.macro.SelectionBlockRenderer

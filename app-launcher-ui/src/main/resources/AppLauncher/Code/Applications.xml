@@ -1,0 +1,760 @@
+<?xml version="1.1" encoding="UTF-8"?>
+
+<!--
+ * See the NOTICE file distributed with this work for additional
+ * information regarding copyright ownership.
+ *
+ * This is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU Lesser General Public License as
+ * published by the Free Software Foundation; either version 2.1 of
+ * the License, or (at your option) any later version.
+ *
+ * This software is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this software; if not, write to the Free
+ * Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA
+ * 02110-1301 USA, or see the FSF site: http://www.fsf.org.
+-->
+
+<xwikidoc version="1.4" reference="AppLauncher.Code.Applications" locale="">
+  <web>AppLauncher.Code</web>
+  <name>Applications</name>
+  <language/>
+  <defaultLanguage/>
+  <translation>0</translation>
+  <creator>xwiki:XWiki.Admin</creator>
+  <parent>AppLauncher.WebHome</parent>
+  <author>xwiki:XWiki.Admin</author>
+  <contentAuthor>xwiki:XWiki.Admin</contentAuthor>
+  <version>1.1</version>
+  <title>App Launcher Applications Page Extensions</title>
+  <comment/>
+  <minorEdit>false</minorEdit>
+  <syntaxId>xwiki/2.1</syntaxId>
+  <hidden>true</hidden>
+  <content/>
+  <object>
+    <name>AppLauncher.Code.Applications</name>
+    <number>0</number>
+    <className>XWiki.JavaScriptExtension</className>
+    <guid>d4674162-b28e-415d-92df-3f9b646e6ee7</guid>
+    <class>
+      <name>XWiki.JavaScriptExtension</name>
+      <customClass/>
+      <customMapping/>
+      <defaultViewSheet/>
+      <defaultEditSheet/>
+      <defaultWeb/>
+      <nameField/>
+      <validationScript/>
+      <cache>
+        <cache>0</cache>
+        <defaultValue>long</defaultValue>
+        <disabled>0</disabled>
+        <displayType>select</displayType>
+        <freeText>forbidden</freeText>
+        <largeStorage>0</largeStorage>
+        <multiSelect>0</multiSelect>
+        <name>cache</name>
+        <number>5</number>
+        <prettyName>Caching policy</prettyName>
+        <relationalStorage>0</relationalStorage>
+        <separator> </separator>
+        <separators>|, </separators>
+        <size>1</size>
+        <unmodifiable>0</unmodifiable>
+        <values>long|short|default|forbid</values>
+        <classType>com.xpn.xwiki.objects.classes.StaticListClass</classType>
+      </cache>
+      <code>
+        <contenttype>PureText</contenttype>
+        <disabled>0</disabled>
+        <editor>PureText</editor>
+        <name>code</name>
+        <number>2</number>
+        <prettyName>Code</prettyName>
+        <rows>20</rows>
+        <size>50</size>
+        <unmodifiable>0</unmodifiable>
+        <classType>com.xpn.xwiki.objects.classes.TextAreaClass</classType>
+      </code>
+      <name>
+        <disabled>0</disabled>
+        <name>name</name>
+        <number>1</number>
+        <prettyName>Name</prettyName>
+        <size>30</size>
+        <unmodifiable>0</unmodifiable>
+        <classType>com.xpn.xwiki.objects.classes.StringClass</classType>
+      </name>
+      <parse>
+        <disabled>0</disabled>
+        <displayFormType>select</displayFormType>
+        <displayType>yesno</displayType>
+        <name>parse</name>
+        <number>4</number>
+        <prettyName>Parse content</prettyName>
+        <unmodifiable>0</unmodifiable>
+        <classType>com.xpn.xwiki.objects.classes.BooleanClass</classType>
+      </parse>
+      <use>
+        <cache>0</cache>
+        <disabled>0</disabled>
+        <displayType>select</displayType>
+        <freeText>forbidden</freeText>
+        <largeStorage>0</largeStorage>
+        <multiSelect>0</multiSelect>
+        <name>use</name>
+        <number>3</number>
+        <prettyName>Use this extension</prettyName>
+        <relationalStorage>0</relationalStorage>
+        <separator> </separator>
+        <separators>|, </separators>
+        <size>1</size>
+        <unmodifiable>0</unmodifiable>
+        <values>currentPage|onDemand|always</values>
+        <classType>com.xpn.xwiki.objects.classes.StaticListClass</classType>
+      </use>
+    </class>
+    <property>
+      <cache>long</cache>
+    </property>
+    <property>
+      <code>/*
+ * Applications page: filters the cards of the page by category (buttons) or on the favorites of the user (tab), and
+ * by a text typed in the search field (without taking accents and case into account). The cards are produced by the server: this script
+ * only shows, hides or moves them. The favorites are published by favorites.js (event app-launcher:favorites) and
+ * read from the REST API when the page is opened on "My applications" before they are known.
+ * "My applications" (address ending with #mine) lists the cards in the order of the user, who changes it with the
+ * arrows or by dragging a card; favorites.js saves it (event app-launcher:reorder).
+ * On "All applications", the recommended applications the user didn't have when the page was opened are grouped
+ * first. The group is computed once, so that a card doesn't jump when it is added.
+ */
+require(['jquery'], function($) {
+  'use strict';
+
+  const page = document.getElementById('app-launcher-page');
+  if (!page) {
+    return;
+  }
+  const REST_URL = XWiki.contextPath + '/rest/wikis/' + encodeURIComponent(XWiki.currentWiki) + '/app-launcher';
+  const cards = Array.from(page.querySelectorAll('.app-launcher-card[data-app-launcher-id]'));
+  const sections = Array.from(page.querySelectorAll('.app-launcher-page-category'));
+  const filters = Array.from(page.querySelectorAll('.app-launcher-page-filter'));
+  const categories = page.querySelector('.app-launcher-page-categories');
+  const noMatch = page.querySelector('.app-launcher-page-no-match');
+  const mineEmpty = page.querySelector('.app-launcher-page-mine-empty');
+  const mineError = page.querySelector('.app-launcher-page-mine-error');
+  const search = document.getElementById('app-launcher-page-search');
+  // Absent for a guest.
+  const mineSection = page.querySelector('.app-launcher-page-mine');
+  const mineList = mineSection &amp;&amp; mineSection.querySelector('.app-launcher-cards');
+  const recommendedSection = page.querySelector('.app-launcher-page-recommended');
+  const recommendedList = recommendedSection &amp;&amp; recommendedSection.querySelector('.app-launcher-cards');
+  // The ids of the group of recommended applications, null until the applications of the user are known.
+  let recommended = null;
+  // The list of each card in its category.
+  const homes = new Map(cards.map(card =&gt; [card, card.parentNode]));
+  const cardsById = new Map(cards.map(card =&gt; [card.dataset.appLauncherId, card]));
+  let dragged = null;
+
+  let filter = 'all';
+  let query = '';
+  // The ids of the favorites of the user in their order, null until known.
+  let mine = null;
+  let mineRequest = null;
+  let mineFailed = false;
+
+  function normalize(text) {
+    return String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  }
+
+  function matchesSearch(card) {
+    return !query || card.dataset.normalizedSearch.includes(query);
+  }
+
+  function mineCards() {
+    return (mine || []).map(id =&gt; cardsById.get(id)).filter(Boolean);
+  }
+
+  // The arrows of a card of "My applications".
+  function createMoveButtons(card) {
+    const name = card.querySelector('.app-launcher-card-name').textContent;
+    const buttons = document.createElement('span');
+    buttons.className = 'app-launcher-card-move';
+    [['before', -1, '\u2190', mineSection.dataset.moveBefore], ['after', 1, '\u2192', mineSection.dataset.moveAfter]]
+      .forEach(([direction, step, symbol, label]) =&gt; {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'app-launcher-card-button app-launcher-move-' + direction;
+        button.textContent = symbol;
+        button.title = label.replace('{0}', name);
+        button.setAttribute('aria-label', button.title);
+        button.addEventListener('click', () =&gt; {
+          const target = mine.indexOf(card.dataset.appLauncherId) + step;
+          if (target &gt;= 0 &amp;&amp; target &lt; mine.length) {
+            move(card, target);
+          }
+        });
+        buttons.append(button);
+      });
+    card.append(buttons);
+  }
+
+  // The group is computed the first time the applications of the user are known, and kept as it is afterwards.
+  function computeRecommended() {
+    if (recommended === null &amp;&amp; recommendedList &amp;&amp; mine !== null) {
+      recommended = new Set(cards.filter(card =&gt; card.dataset.appLauncherRecommended
+        &amp;&amp; !mine.includes(card.dataset.appLauncherId)));
+    }
+  }
+
+  // Puts the cards in a list, in the given order. A card already at its place is not moved, so that it keeps focus.
+  function fill(list, wanted) {
+    wanted.forEach((card, index) =&gt; {
+      if (list.children[index] !== card) {
+        list.insertBefore(card, list.children[index] || null);
+      }
+    });
+  }
+
+  // Puts the cards in "My applications" (in the order of the user), in the recommended group or in their category.
+  function arrange() {
+    computeRecommended();
+    const wantedMine = mineList &amp;&amp; filter === 'mine' ? mineCards() : [];
+    const wantedRecommended = filter === 'all' &amp;&amp; recommended ? Array.from(recommended) : [];
+    const focused = document.activeElement;
+    const focusedCard = focused &amp;&amp; focused.closest('.app-launcher-card');
+    const position = focusedCard &amp;&amp; mineList ? Array.from(mineList.children).indexOf(focusedCard) : -1;
+    wantedMine.forEach((card, index) =&gt; {
+      if (!card.querySelector('.app-launcher-card-move')) {
+        createMoveButtons(card);
+      }
+      card.draggable = !query;
+      card.querySelector('.app-launcher-move-before').setAttribute('aria-disabled', String(index === 0));
+      card.querySelector('.app-launcher-move-after')
+        .setAttribute('aria-disabled', String(index === wantedMine.length - 1));
+    });
+    const others = cards.filter(card =&gt; !wantedMine.includes(card));
+    others.forEach(card =&gt; card.removeAttribute('draggable'));
+    if (mineList) {
+      fill(mineList, wantedMine);
+      // The order cannot be changed while only a part of the applications is displayed.
+      mineList.classList.toggle('app-launcher-page-sortable', !query);
+    }
+    if (recommendedList) {
+      fill(recommendedList, wantedRecommended);
+    }
+    // The cards of a category keep the order of the page.
+    new Set(homes.values()).forEach(home =&gt; {
+      fill(home, others.filter(card =&gt; homes.get(card) === home &amp;&amp; !wantedRecommended.includes(card)));
+    });
+    // A moved element loses the focus.
+    if (focusedCard &amp;&amp; document.activeElement !== focused) {
+      if (position &lt; 0 || focusedCard.parentNode === mineList) {
+        focused.focus();
+      } else if (wantedMine.length) {
+        // Removed from the applications of the user: the card which took its place.
+        wantedMine[Math.min(position, wantedMine.length - 1)].querySelector('a').focus();
+      }
+    }
+  }
+
+  function move(card, target) {
+    const id = card.dataset.appLauncherId;
+    const next = mine.filter(other =&gt; other !== id);
+    next.splice(target, 0, id);
+    mine = next;
+    apply();
+    mineSection.querySelector('.app-launcher-page-order-status').textContent = mineSection.dataset.moved
+      .replace('{0}', card.querySelector('.app-launcher-card-name').textContent)
+      .replace('{1}', target + 1).replace('{2}', mine.length);
+    document.dispatchEvent(new CustomEvent('app-launcher:reorder', {detail: next}));
+  }
+
+  function apply() {
+    arrange();
+    const mineView = filter === 'mine';
+    let shown = 0;
+    if (mineView) {
+      mineCards().forEach(card =&gt; {
+        card.hidden = !matchesSearch(card);
+        shown += card.hidden ? 0 : 1;
+      });
+    }
+    if (mineSection) {
+      mineSection.hidden = !mineView || shown === 0;
+    }
+    if (recommendedSection) {
+      let visible = 0;
+      recommendedList.querySelectorAll('.app-launcher-card').forEach(card =&gt; {
+        card.hidden = !matchesSearch(card);
+        visible += card.hidden ? 0 : 1;
+      });
+      recommendedSection.hidden = visible === 0;
+      shown += visible;
+    }
+    sections.forEach(section =&gt; {
+      let visible = 0;
+      const inFilter = !mineView &amp;&amp; (!filter.startsWith('category:')
+        || section.dataset.appLauncherCategory === filter.substring(9));
+      section.querySelectorAll('.app-launcher-card[data-app-launcher-id]').forEach(card =&gt; {
+        const show = inFilter &amp;&amp; matchesSearch(card);
+        card.hidden = !show;
+        if (show) {
+          visible++;
+        }
+      });
+      section.hidden = visible === 0;
+      shown += visible;
+    });
+    const none = shown === 0;
+    mineError.hidden = !(mineView &amp;&amp; mineFailed);
+    mineEmpty.hidden = !(none &amp;&amp; mineView &amp;&amp; !query &amp;&amp; !mineFailed &amp;&amp; mine !== null);
+    // Nothing is said while the favorites are loading or when the message of the favorites is displayed.
+    noMatch.hidden = !(none &amp;&amp; mineEmpty.hidden &amp;&amp; !(mineView &amp;&amp; (mineFailed || mine === null)));
+  }
+
+  function loadMine() {
+    if (mine !== null || mineRequest) {
+      return;
+    }
+    mineRequest = fetch(REST_URL + '/favorites', {headers: {Accept: 'application/json'}}).then(response =&gt; {
+      if (!response.ok) {
+        throw new Error('Unexpected response status: ' + response.status);
+      }
+      return response.json();
+    }).then(shortcuts =&gt; {
+      mine = shortcuts.map(shortcut =&gt; shortcut.id);
+      mineFailed = false;
+    }).catch(() =&gt; {
+      mineFailed = true;
+    }).finally(() =&gt; {
+      mineRequest = null;
+      apply();
+    });
+  }
+
+  function select(name) {
+    filter = name;
+    filters.forEach(button =&gt; {
+      // The tab of all the applications stays selected while a category is displayed.
+      const current = button.dataset.filter === name
+        || (button.classList.contains('app-launcher-page-tab') &amp;&amp; button.dataset.filter === 'all'
+          &amp;&amp; name.startsWith('category:'));
+      button.classList.toggle('btn-primary', current);
+      button.classList.toggle('btn-default', !current);
+      if (current) {
+        button.setAttribute('aria-current', 'true');
+      } else {
+        button.removeAttribute('aria-current');
+      }
+    });
+    categories.hidden = name === 'mine';
+    if (filter === 'mine') {
+      mineFailed = false;
+      loadMine();
+    }
+    apply();
+  }
+
+  cards.forEach(card =&gt; {
+    card.dataset.normalizedSearch = normalize(card.dataset.appLauncherSearch);
+  });
+  filters.forEach(button =&gt; button.addEventListener('click', () =&gt; select(button.dataset.filter)));
+  search.addEventListener('input', () =&gt; {
+    query = normalize(search.value.trim());
+    apply();
+  });
+  // The favorites change when a star is clicked in the page.
+  document.addEventListener('app-launcher:favorites', event =&gt; {
+    mine = Array.from(event.detail);
+    mineFailed = false;
+    apply();
+  });
+
+  if (mineList) {
+    mineList.addEventListener('dragstart', event =&gt; {
+      dragged = event.target.closest('.app-launcher-card');
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', dragged.dataset.appLauncherId);
+    });
+    mineList.addEventListener('dragover', event =&gt; {
+      if (dragged &amp;&amp; event.target.closest('.app-launcher-card')) {
+        event.preventDefault();
+      }
+    });
+    mineList.addEventListener('drop', event =&gt; {
+      const over = event.target.closest('.app-launcher-card');
+      if (dragged &amp;&amp; over &amp;&amp; over !== dragged) {
+        event.preventDefault();
+        move(dragged, mine.indexOf(over.dataset.appLauncherId));
+      }
+    });
+    mineList.addEventListener('dragend', () =&gt; {
+      dragged = null;
+    });
+    // The "Manage my apps" tile of the macro leads here.
+    if (window.location.hash === '#mine') {
+      select('mine');
+    }
+    // Needed to compute the recommended group, also when favorites.js didn't read them yet.
+    loadMine();
+  }
+
+  // Suggesting an application: the form is sent to the administrators, nothing is shown again afterwards except the
+  // confirmation. The message of an error comes from the server (translated, plain text).
+  const suggest = document.getElementById('app-launcher-suggest');
+  const openSuggest = page.querySelector('.app-launcher-suggest-open');
+  if (suggest &amp;&amp; openSuggest) {
+    const form = suggest.querySelector('.app-launcher-suggest-form');
+    const done = suggest.querySelector('.app-launcher-suggest-done');
+    const error = suggest.querySelector('.app-launcher-suggest-error');
+    const submit = form.querySelector('button[type="submit"]');
+    const defaultError = suggest.querySelector('[data-error-default]').dataset.errorDefault;
+
+    function closeSuggest() {
+      suggest.close();
+    }
+
+    // The disabled button lost the focus: giving it back keeps the keyboard inside the dialog.
+    function enableSubmit() {
+      submit.disabled = false;
+      submit.focus();
+    }
+
+    function showError(message) {
+      error.textContent = message;
+      error.hidden = false;
+    }
+
+    openSuggest.addEventListener('click', () =&gt; {
+      form.reset();
+      form.hidden = false;
+      done.hidden = true;
+      error.hidden = true;
+      submit.disabled = false;
+      suggest.showModal();
+      form.elements.name.focus();
+    });
+    suggest.querySelectorAll('.app-launcher-suggest-cancel').forEach(button =&gt; {
+      button.addEventListener('click', closeSuggest);
+    });
+    // XWiki handles the Escape key itself and the dialog would stay open.
+    suggest.addEventListener('keydown', event =&gt; {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeSuggest();
+      }
+    });
+    form.addEventListener('submit', event =&gt; {
+      event.preventDefault();
+      error.hidden = true;
+      submit.disabled = true;
+      fetch(REST_URL + '/suggestions', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          name: form.elements.name.value,
+          url: form.elements.url.value,
+          description: form.elements.description.value,
+          category: form.elements.category.value,
+          comment: form.elements.comment.value
+        })
+      }).then(response =&gt; {
+        if (response.ok) {
+          form.hidden = true;
+          done.hidden = false;
+          done.querySelector('button').focus();
+          return null;
+        }
+        return response.text().then(text =&gt; {
+          showError(response.status &lt; 500 &amp;&amp; text ? text : defaultError);
+          enableSubmit();
+        });
+      }).catch(() =&gt; {
+        showError(defaultError);
+        enableSubmit();
+      });
+    });
+  }
+
+});</code>
+    </property>
+    <property>
+      <name>App Launcher applications page</name>
+    </property>
+    <property>
+      <parse>0</parse>
+    </property>
+    <property>
+      <use>onDemand</use>
+    </property>
+  </object>
+  <object>
+    <name>AppLauncher.Code.Applications</name>
+    <number>0</number>
+    <className>XWiki.StyleSheetExtension</className>
+    <guid>1d15d463-9c2d-4ad9-8a7c-ff6579ba5803</guid>
+    <class>
+      <name>XWiki.StyleSheetExtension</name>
+      <customClass/>
+      <customMapping/>
+      <defaultViewSheet/>
+      <defaultEditSheet/>
+      <defaultWeb/>
+      <nameField/>
+      <validationScript/>
+      <cache>
+        <cache>0</cache>
+        <defaultValue>long</defaultValue>
+        <disabled>0</disabled>
+        <displayType>select</displayType>
+        <freeText>forbidden</freeText>
+        <largeStorage>0</largeStorage>
+        <multiSelect>0</multiSelect>
+        <name>cache</name>
+        <number>5</number>
+        <prettyName>Caching policy</prettyName>
+        <relationalStorage>0</relationalStorage>
+        <separator> </separator>
+        <separators>|, </separators>
+        <size>1</size>
+        <unmodifiable>0</unmodifiable>
+        <values>long|short|default|forbid</values>
+        <classType>com.xpn.xwiki.objects.classes.StaticListClass</classType>
+      </cache>
+      <code>
+        <contenttype>PureText</contenttype>
+        <disabled>0</disabled>
+        <editor>PureText</editor>
+        <name>code</name>
+        <number>2</number>
+        <prettyName>Code</prettyName>
+        <rows>20</rows>
+        <size>50</size>
+        <unmodifiable>0</unmodifiable>
+        <classType>com.xpn.xwiki.objects.classes.TextAreaClass</classType>
+      </code>
+      <contentType>
+        <cache>0</cache>
+        <disabled>0</disabled>
+        <displayType>select</displayType>
+        <freeText>forbidden</freeText>
+        <largeStorage>0</largeStorage>
+        <multiSelect>0</multiSelect>
+        <name>contentType</name>
+        <number>6</number>
+        <prettyName>Content Type</prettyName>
+        <relationalStorage>0</relationalStorage>
+        <separator> </separator>
+        <separators>|, </separators>
+        <size>1</size>
+        <unmodifiable>0</unmodifiable>
+        <values>CSS|LESS</values>
+        <classType>com.xpn.xwiki.objects.classes.StaticListClass</classType>
+      </contentType>
+      <name>
+        <disabled>0</disabled>
+        <name>name</name>
+        <number>1</number>
+        <prettyName>Name</prettyName>
+        <size>30</size>
+        <unmodifiable>0</unmodifiable>
+        <classType>com.xpn.xwiki.objects.classes.StringClass</classType>
+      </name>
+      <parse>
+        <disabled>0</disabled>
+        <displayFormType>select</displayFormType>
+        <displayType>yesno</displayType>
+        <name>parse</name>
+        <number>4</number>
+        <prettyName>Parse content</prettyName>
+        <unmodifiable>0</unmodifiable>
+        <classType>com.xpn.xwiki.objects.classes.BooleanClass</classType>
+      </parse>
+      <use>
+        <cache>0</cache>
+        <disabled>0</disabled>
+        <displayType>select</displayType>
+        <freeText>forbidden</freeText>
+        <largeStorage>0</largeStorage>
+        <multiSelect>0</multiSelect>
+        <name>use</name>
+        <number>3</number>
+        <prettyName>Use this extension</prettyName>
+        <relationalStorage>0</relationalStorage>
+        <separator> </separator>
+        <separators>|, </separators>
+        <size>1</size>
+        <unmodifiable>0</unmodifiable>
+        <values>currentPage|onDemand|always</values>
+        <classType>com.xpn.xwiki.objects.classes.StaticListClass</classType>
+      </use>
+    </class>
+    <property>
+      <cache>long</cache>
+    </property>
+    <property>
+      <code>/*
+ * Applications page. Colors are inherited from the skin or semi-transparent, so that the page fits both light and
+ * dark color themes. The cards are styled by app-launcher.css ("bar" display).
+ */
+.app-launcher-page [hidden] {
+  display: none !important;
+}
+
+/* The tabs (all the applications, my applications) and the category buttons. */
+.app-launcher-page-tabs,
+.app-launcher-page-categories {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5em;
+  margin-bottom: 1em;
+}
+
+.app-launcher-page-tabs {
+  padding-bottom: 1em;
+  border-bottom: 1px solid rgba(127, 127, 127, .35);
+}
+
+.app-launcher-page-categories-title {
+  font-weight: bold;
+}
+
+.app-launcher-page-filter:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+
+.app-launcher-suggest {
+  width: 32em;
+  max-width: calc(100vw - 2em);
+  padding: 1.25em;
+  border: 1px solid rgba(127, 127, 127, .5);
+  border-radius: 6px;
+  /* A dialog does not inherit the colors of the page: the variables are those of the XWiki theme. */
+  color: var(--text-color, CanvasText);
+  background: var(--xwiki-page-content-bg, Canvas);
+}
+
+.app-launcher-suggest::backdrop {
+  background: rgba(0, 0, 0, .5);
+}
+
+.app-launcher-suggest h2 {
+  margin-top: 0;
+}
+
+.app-launcher-suggest label {
+  display: block;
+}
+
+.app-launcher-suggest .form-control {
+  width: 100%;
+}
+
+.app-launcher-suggest-buttons {
+  display: flex;
+  gap: .5em;
+}
+
+/* The toolbar holds the search field and, on the right, the "Suggest an application" button. */
+.app-launcher-page-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75em;
+  margin-bottom: 1em;
+}
+
+.app-launcher-page-search {
+  flex: 0 1 24em;
+}
+
+.app-launcher-page-recommended {
+  margin-bottom: 1.5em;
+  border-bottom: 1px solid rgba(127, 127, 127, .35);
+}
+
+.app-launcher-page-mine h2,
+.app-launcher-page-recommended h2 {
+  margin: 0 0 .3em;
+  font-size: 1.4em;
+}
+
+/* The arrows are only displayed in "My applications", under the card. */
+.app-launcher-page .app-launcher-page-sortable .app-launcher-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.app-launcher-page .app-launcher-page-sortable .app-launcher-card &gt; .wikiexternallink {
+  flex: 1;
+}
+
+.app-launcher-page .app-launcher-card-move {
+  display: none;
+}
+
+.app-launcher-page .app-launcher-page-sortable .app-launcher-card-move {
+  display: flex;
+  justify-content: center;
+  gap: .5em;
+  margin-top: .25em;
+}
+
+.app-launcher-page .app-launcher-card-move button[aria-disabled="true"] {
+  opacity: .35;
+}
+
+/* The buttons stay centered on the card, not on the card and its arrows. */
+.app-launcher-page .app-launcher-page-sortable .app-launcher-card-buttons {
+  top: calc(50% - 1.1em);
+}
+
+.app-launcher-page-sortable .app-launcher-card[draggable="true"] {
+  cursor: move;
+}
+
+.app-launcher-page-category {
+  margin-bottom: 1.5em;
+  padding-top: 1em;
+}
+
+.app-launcher-page-category ~ .app-launcher-page-category {
+  border-top: 1px solid rgba(127, 127, 127, .35);
+}
+
+.app-launcher-page-category h2 {
+  margin: 0 0 .6em;
+  font-size: 1.4em;
+}
+
+@media (max-width: 560px) {
+  .app-launcher-page-search {
+    flex-basis: 100%;
+  }
+}</code>
+    </property>
+    <property>
+      <contentType>CSS</contentType>
+    </property>
+    <property>
+      <name>App Launcher applications page</name>
+    </property>
+    <property>
+      <parse>0</parse>
+    </property>
+    <property>
+      <use>onDemand</use>
+    </property>
+  </object>
+</xwikidoc>

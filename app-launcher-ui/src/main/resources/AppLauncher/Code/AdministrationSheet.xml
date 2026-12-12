@@ -1,0 +1,784 @@
+<?xml version="1.1" encoding="UTF-8"?>
+
+<!--
+ * See the NOTICE file distributed with this work for additional
+ * information regarding copyright ownership.
+ *
+ * This is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU Lesser General Public License as
+ * published by the Free Software Foundation; either version 2.1 of
+ * the License, or (at your option) any later version.
+ *
+ * This software is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this software; if not, write to the Free
+ * Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA
+ * 02110-1301 USA, or see the FSF site: http://www.fsf.org.
+-->
+
+<xwikidoc version="1.4" reference="AppLauncher.Code.AdministrationSheet" locale="">
+  <web>AppLauncher.Code</web>
+  <name>AdministrationSheet</name>
+  <language/>
+  <defaultLanguage/>
+  <translation>0</translation>
+  <creator>xwiki:XWiki.Admin</creator>
+  <parent>AppLauncher.WebHome</parent>
+  <author>xwiki:XWiki.Admin</author>
+  <contentAuthor>xwiki:XWiki.Admin</contentAuthor>
+  <version>1.1</version>
+  <title>App Launcher Administration Sheet</title>
+  <comment/>
+  <minorEdit>false</minorEdit>
+  <syntaxId>xwiki/2.1</syntaxId>
+  <hidden>true</hidden>
+  <content>{{velocity output="false"}}
+## Displays the App Launcher section of the wiki administration: the tables of the catalog and the forms editing a
+## shortcut or a category. Every rule and every right check is implemented in Java ($services.appLauncher.administration).
+#set ($appLauncherAdmin = $services.appLauncher.administration)
+#set ($appLauncherFormType = "$!request.appLauncherForm")
+#set ($appLauncherId = "$!request.appLauncherId")
+#set ($appLauncherListURL = $xwiki.getURL('XWiki.XWikiPreferences', 'admin', 'editor=globaladmin&amp;section=AppLauncher'))
+#set ($appLauncherServiceURL = $xwiki.getURL('AppLauncher.Code.AdministrationService', 'get', 'outputSyntax=plain'))
+#set ($appLauncherResult = $NULL)
+#if ($request.method == 'POST' &amp;&amp; $appLauncherAdmin.hasAccess())
+  #if ($appLauncherFormType == 'shortcut')
+    #set ($appLauncherResult = $appLauncherAdmin.saveShortcut($appLauncherId == ''))
+  #elseif ($appLauncherFormType == 'category')
+    #set ($appLauncherResult = $appLauncherAdmin.saveCategory($appLauncherId == ''))
+  #elseif ($appLauncherFormType == 'label')
+    #set ($appLauncherResult = $appLauncherAdmin.saveLabel($appLauncherId == ''))
+  #elseif ($appLauncherFormType == 'settings')
+    #set ($appLauncherResult = $appLauncherAdmin.saveSettings())
+  #end
+  #if ($appLauncherResult.success)
+    $response.sendRedirect("${appLauncherListURL}&amp;appLauncherSaved=true")
+  #end
+#end
+##
+#macro (appLauncherMessage $key)$escapetool.xml($services.localization.render("applauncher.administration.$key"))#end
+##
+#macro (appLauncherErrors $errors)
+  #if ($errors &amp;&amp; !$errors.isEmpty())
+    &lt;div class="box errormessage" role="alert"&gt;
+      &lt;ul&gt;
+        #foreach ($error in $errors)
+          &lt;li&gt;$escapetool.xml($error)&lt;/li&gt;
+        #end
+      &lt;/ul&gt;
+    &lt;/div&gt;
+  #end
+#end
+##
+#macro (appLauncherConfig)
+  ## Values used by the JavaScript code of this sheet.
+  &lt;div id="app-launcher-admin-config" hidden
+    data-service-url="$escapetool.xml($appLauncherServiceURL)"
+    data-token="$!escapetool.xml($services.csrf.token)"
+    data-confirm-archive="$escapetool.xml($services.localization.render('applauncher.administration.confirm.archive', ['{name}']))"
+    data-confirm-restore="$escapetool.xml($services.localization.render('applauncher.administration.confirm.restore', ['{name}']))"
+    data-confirm-delete-shortcut="$escapetool.xml($services.localization.render('applauncher.administration.confirm.delete.shortcut', ['{name}']))"
+    data-confirm-delete-category="$escapetool.xml($services.localization.render('applauncher.administration.confirm.delete.category', ['{name}']))"
+    data-confirm-delete-label="$escapetool.xml($services.localization.render('applauncher.administration.confirm.delete.label', ['{name}']))"
+    data-error-network="#appLauncherMessage('error.network')"&gt;&lt;/div&gt;
+#end
+##
+#macro (appLauncherFormButtons)
+  &lt;p class="buttons"&gt;
+    &lt;span class="buttonwrapper"&gt;&lt;input type="submit" class="button" value="#appLauncherMessage('form.save')"/&gt;&lt;/span&gt;
+    &lt;span class="buttonwrapper"&gt;&lt;a class="button secondary" href="$escapetool.xml($appLauncherListURL)"&gt;#appLauncherMessage('form.cancel')&lt;/a&gt;&lt;/span&gt;
+  &lt;/p&gt;
+#end
+##
+#macro (appLauncherIdField $creation $value)
+  &lt;dt&gt;
+    &lt;label for="app-launcher-id"&gt;#appLauncherMessage('form.id')&lt;/label&gt;
+    &lt;span class="xHint"&gt;#appLauncherMessage('form.id.hint')&lt;/span&gt;
+  &lt;/dt&gt;
+  &lt;dd&gt;
+    #if ($creation)
+      &lt;input type="text" id="app-launcher-id" name="id" required maxlength="50" pattern="[a-z0-9\-]{2,50}"
+        value="$!escapetool.xml($value)"/&gt;
+    #else
+      &lt;input type="text" id="app-launcher-id" value="$!escapetool.xml($value)" readonly/&gt;
+      &lt;input type="hidden" name="id" value="$!escapetool.xml($value)"/&gt;
+    #end
+  &lt;/dd&gt;
+#end
+##
+#macro (appLauncherShortcutForm)
+  #set ($creation = $appLauncherId == '')
+  #set ($shortcut = $NULL)
+  #if (!$creation)
+    #set ($shortcut = $services.appLauncher.getShortcut($appLauncherId))
+  #end
+  #if ($appLauncherResult)
+    #set ($values = $appLauncherResult.values)
+  #elseif ($shortcut)
+    #set ($values = {
+      'id': $shortcut.id(),
+      'name': $shortcut.name(),
+      'description': $shortcut.description(),
+      'category': $shortcut.categoryId(),
+      'url': $shortcut.url().toString(),
+      'byDefault': $shortcut.byDefault(),
+      'recommended': $shortcut.recommended(),
+      'label': $shortcut.labelId(),
+      'archived': $shortcut.archived()
+    })
+  #else
+    #set ($values = {'byDefault': false, 'recommended': false, 'label': '', 'archived': false})
+  #end
+  #if (!$creation &amp;&amp; !$shortcut)
+    &lt;div class="box errormessage" role="alert"&gt;$escapetool.xml($services.localization.render('applauncher.administration.shortcut.notFound', [$appLauncherId]))&lt;/div&gt;
+  #else
+    #set ($formURL = "${appLauncherListURL}&amp;appLauncherForm=shortcut")
+    #if (!$creation)
+      #set ($formURL = "${formURL}&amp;appLauncherId=$escapetool.url($appLauncherId)")
+    #end
+    &lt;h2&gt;#if ($creation)#appLauncherMessage('shortcut.createTitle')#else$escapetool.xml($services.localization.render('applauncher.administration.shortcut.editTitle', [$values.name]))#end&lt;/h2&gt;
+    #appLauncherErrors($appLauncherResult.errors)
+    &lt;form method="post" action="$escapetool.xml($formURL)" enctype="multipart/form-data"
+      class="xform app-launcher-admin-form" data-app-launcher-type="shortcut" data-app-launcher-creation="$creation"&gt;
+      &lt;input type="hidden" name="form_token" value="$!escapetool.xml($services.csrf.token)"/&gt;
+      &lt;dl&gt;
+        &lt;dt&gt;&lt;label for="app-launcher-name"&gt;#appLauncherMessage('form.name')&lt;/label&gt;&lt;/dt&gt;
+        &lt;dd&gt;&lt;input type="text" id="app-launcher-name" name="name" required maxlength="60"
+          value="$!escapetool.xml($values.name)"/&gt;&lt;/dd&gt;
+        #appLauncherIdField($creation $values.id)
+        &lt;dt&gt;&lt;label for="app-launcher-description"&gt;#appLauncherMessage('form.description')&lt;/label&gt;&lt;/dt&gt;
+        &lt;dd&gt;&lt;textarea id="app-launcher-description" name="description" maxlength="200"
+          rows="3"&gt;$!escapetool.xml($values.description)&lt;/textarea&gt;&lt;/dd&gt;
+        &lt;dt&gt;&lt;label for="app-launcher-category"&gt;#appLauncherMessage('form.category')&lt;/label&gt;&lt;/dt&gt;
+        &lt;dd&gt;
+          &lt;select id="app-launcher-category" name="category" required&gt;
+            &lt;option value=""&gt;#appLauncherMessage('form.category.none')&lt;/option&gt;
+            #foreach ($category in $services.appLauncher.getCategories(true))
+              #if (!$category.archived() || $category.id() == $values.category)
+                &lt;option value="$escapetool.xml($category.id())"#if ($category.id() == $values.category) selected#end&gt;$escapetool.xml($category.label())&lt;/option&gt;
+              #end
+            #end
+          &lt;/select&gt;
+        &lt;/dd&gt;
+        &lt;dt&gt;
+          &lt;label for="app-launcher-tag"&gt;#appLauncherMessage('form.tag')&lt;/label&gt;
+          &lt;span class="xHint"&gt;#appLauncherMessage('form.tag.hint')&lt;/span&gt;
+        &lt;/dt&gt;
+        &lt;dd&gt;
+          &lt;select id="app-launcher-tag" name="label"&gt;
+            &lt;option value=""&gt;#appLauncherMessage('form.tag.none')&lt;/option&gt;
+            #foreach ($label in $services.appLauncher.getLabels(true))
+              #if (!$label.archived() || $label.id() == $values.label)
+                &lt;option value="$escapetool.xml($label.id())"#if ($label.id() == $values.label) selected#end&gt;$escapetool.xml($label.text())&lt;/option&gt;
+              #end
+            #end
+          &lt;/select&gt;
+        &lt;/dd&gt;
+        &lt;dt&gt;&lt;label for="app-launcher-url"&gt;#appLauncherMessage('form.url')&lt;/label&gt;&lt;/dt&gt;
+        &lt;dd&gt;&lt;input type="url" id="app-launcher-url" name="url" required maxlength="2048"
+          placeholder="https://" value="$!escapetool.xml($values.url)"/&gt;&lt;/dd&gt;
+        &lt;dt&gt;
+          &lt;label for="app-launcher-logo"&gt;#appLauncherMessage('form.logo')&lt;/label&gt;
+          &lt;span class="xHint"&gt;#appLauncherMessage('form.logo.hint')&lt;/span&gt;
+        &lt;/dt&gt;
+        &lt;dd&gt;
+          #if ($shortcut &amp;&amp; $shortcut.iconUrl().isPresent())
+            &lt;img class="app-launcher-admin-current-logo" src="$escapetool.xml($shortcut.iconUrl().get())" alt=""/&gt;
+            &lt;label&gt;&lt;input type="checkbox" name="removeLogo" value="true"/&gt; #appLauncherMessage('form.removeLogo')&lt;/label&gt;
+          #end
+          &lt;input type="file" id="app-launcher-logo" name="logo"
+            accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"/&gt;
+        &lt;/dd&gt;
+        &lt;dt&gt;&lt;label&gt;&lt;input type="checkbox" name="byDefault" value="true"#if ($values.byDefault) checked#end/&gt;
+          #appLauncherMessage('form.byDefault')&lt;/label&gt;&lt;/dt&gt;
+        &lt;dt&gt;&lt;label&gt;&lt;input type="checkbox" name="recommended" value="true"#if ($values.recommended) checked#end/&gt;
+          #appLauncherMessage('form.recommended')&lt;/label&gt;&lt;/dt&gt;
+        &lt;dt&gt;&lt;label&gt;&lt;input type="checkbox" name="archived" value="true"#if ($values.archived) checked#end/&gt;
+          #appLauncherMessage('form.archived')&lt;/label&gt;&lt;/dt&gt;
+      &lt;/dl&gt;
+      #appLauncherFormButtons()
+    &lt;/form&gt;
+  #end
+#end
+##
+#macro (appLauncherCategoryForm)
+  #set ($creation = $appLauncherId == '')
+  #set ($category = $NULL)
+  #if (!$creation)
+    #set ($category = $services.appLauncher.getCategory($appLauncherId))
+  #end
+  #if ($appLauncherResult)
+    #set ($values = $appLauncherResult.values)
+  #elseif ($category)
+    #set ($values = {'id': $category.id(), 'label': $category.label(), 'order': $category.order(),
+      'archived': $category.archived()})
+  #else
+    #set ($values = {'order': 0, 'archived': false})
+  #end
+  #if (!$creation &amp;&amp; !$category)
+    &lt;div class="box errormessage" role="alert"&gt;$escapetool.xml($services.localization.render('applauncher.administration.category.notFound', [$appLauncherId]))&lt;/div&gt;
+  #else
+    #set ($formURL = "${appLauncherListURL}&amp;appLauncherForm=category")
+    #if (!$creation)
+      #set ($formURL = "${formURL}&amp;appLauncherId=$escapetool.url($appLauncherId)")
+    #end
+    &lt;h2&gt;#if ($creation)#appLauncherMessage('category.createTitle')#else$escapetool.xml($services.localization.render('applauncher.administration.category.editTitle', [$values.label]))#end&lt;/h2&gt;
+    #appLauncherErrors($appLauncherResult.errors)
+    &lt;form method="post" action="$escapetool.xml($formURL)" class="xform app-launcher-admin-form"
+      data-app-launcher-type="category" data-app-launcher-creation="$creation"&gt;
+      &lt;input type="hidden" name="form_token" value="$!escapetool.xml($services.csrf.token)"/&gt;
+      &lt;dl&gt;
+        &lt;dt&gt;&lt;label for="app-launcher-label"&gt;#appLauncherMessage('form.label')&lt;/label&gt;&lt;/dt&gt;
+        &lt;dd&gt;&lt;input type="text" id="app-launcher-label" name="label" required maxlength="60"
+          value="$!escapetool.xml($values.label)"/&gt;&lt;/dd&gt;
+        #appLauncherIdField($creation $values.id)
+        &lt;dt&gt;&lt;label for="app-launcher-order"&gt;#appLauncherMessage('form.order')&lt;/label&gt;&lt;/dt&gt;
+        &lt;dd&gt;&lt;input type="number" id="app-launcher-order" name="order" step="1" value="$!escapetool.xml($values.order)"/&gt;&lt;/dd&gt;
+        &lt;dt&gt;&lt;label&gt;&lt;input type="checkbox" name="archived" value="true"#if ($values.archived) checked#end/&gt;
+          #appLauncherMessage('form.archived')&lt;/label&gt;&lt;/dt&gt;
+      &lt;/dl&gt;
+      #appLauncherFormButtons()
+    &lt;/form&gt;
+  #end
+#end
+##
+#macro (appLauncherLabelForm)
+  #set ($creation = $appLauncherId == '')
+  #set ($label = $NULL)
+  #if (!$creation)
+    #set ($label = $services.appLauncher.getLabel($appLauncherId))
+  #end
+  #if ($appLauncherResult)
+    #set ($values = $appLauncherResult.values)
+  #elseif ($label)
+    #set ($values = {'id': $label.id(), 'text': $label.text(), 'archived': $label.archived()})
+  #else
+    #set ($values = {'archived': false})
+  #end
+  #if (!$creation &amp;&amp; !$label)
+    &lt;div class="box errormessage" role="alert"&gt;$escapetool.xml($services.localization.render('applauncher.administration.label.notFound', [$appLauncherId]))&lt;/div&gt;
+  #else
+    #set ($formURL = "${appLauncherListURL}&amp;appLauncherForm=label")
+    #if (!$creation)
+      #set ($formURL = "${formURL}&amp;appLauncherId=$escapetool.url($appLauncherId)")
+    #end
+    &lt;h2&gt;#if ($creation)#appLauncherMessage('label.createTitle')#else$escapetool.xml($services.localization.render('applauncher.administration.label.editTitle', [$values.text]))#end&lt;/h2&gt;
+    #appLauncherErrors($appLauncherResult.errors)
+    &lt;form method="post" action="$escapetool.xml($formURL)" class="xform app-launcher-admin-form"
+      data-app-launcher-type="label" data-app-launcher-creation="$creation"&gt;
+      &lt;input type="hidden" name="form_token" value="$!escapetool.xml($services.csrf.token)"/&gt;
+      &lt;dl&gt;
+        &lt;dt&gt;
+          &lt;label for="app-launcher-text"&gt;#appLauncherMessage('form.text')&lt;/label&gt;
+          &lt;span class="xHint"&gt;#appLauncherMessage('form.text.hint')&lt;/span&gt;
+        &lt;/dt&gt;
+        &lt;dd&gt;&lt;input type="text" id="app-launcher-text" name="text" required maxlength="20"
+          value="$!escapetool.xml($values.text)"/&gt;&lt;/dd&gt;
+        #appLauncherIdField($creation $values.id)
+        &lt;dt&gt;&lt;label&gt;&lt;input type="checkbox" name="archived" value="true"#if ($values.archived) checked#end/&gt;
+          #appLauncherMessage('form.archived')&lt;/label&gt;&lt;/dt&gt;
+      &lt;/dl&gt;
+      #appLauncherFormButtons()
+    &lt;/form&gt;
+  #end
+#end
+##
+#macro (appLauncherConfirmDialog)
+  &lt;div class="modal fade" id="app-launcher-admin-confirm" tabindex="-1" role="dialog"
+    aria-labelledby="app-launcher-admin-confirm-title"&gt;
+    &lt;div class="modal-dialog" role="document"&gt;
+      &lt;div class="modal-content"&gt;
+        &lt;div class="modal-header"&gt;
+          &lt;button type="button" class="close" data-dismiss="modal"
+            aria-label="#appLauncherMessage('confirm.no')"&gt;&lt;span aria-hidden="true"&gt;&amp;times;&lt;/span&gt;&lt;/button&gt;
+          &lt;h4 class="modal-title" id="app-launcher-admin-confirm-title"&gt;#appLauncherMessage('confirm.title')&lt;/h4&gt;
+        &lt;/div&gt;
+        &lt;div class="modal-body"&gt;
+          &lt;p class="app-launcher-admin-confirm-message"&gt;&lt;/p&gt;
+          &lt;p class="app-launcher-admin-confirm-errors text-danger" aria-live="polite"&gt;&lt;/p&gt;
+        &lt;/div&gt;
+        &lt;div class="modal-footer"&gt;
+          &lt;button type="button" class="btn btn-default" data-dismiss="modal"&gt;#appLauncherMessage('confirm.no')&lt;/button&gt;
+          &lt;button type="button" class="btn btn-primary app-launcher-admin-confirm-yes"&gt;#appLauncherMessage('confirm.yes')&lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+#end
+{{/velocity}}
+
+{{velocity}}
+#set ($discard = $xwiki.jsx.use('AppLauncher.Code.AdministrationSheet'))
+#set ($discard = $xwiki.ssx.use('AppLauncher.Code.AdministrationSheet'))
+## Wiki syntax lines are not indented, so that headings and macros are recognized.
+#if (!$appLauncherAdmin.hasAccess())
+{{error}}$services.localization.render('applauncher.administration.forbidden'){{/error}}
+#elseif ($appLauncherFormType == 'shortcut' || $appLauncherFormType == 'category' || $appLauncherFormType == 'label')
+{{html clean="false"}}
+#appLauncherConfig()
+#if ($appLauncherFormType == 'shortcut')
+#appLauncherShortcutForm()
+#elseif ($appLauncherFormType == 'category')
+#appLauncherCategoryForm()
+#else
+#appLauncherLabelForm()
+#end
+{{/html}}
+#else
+#if ($request.appLauncherSaved == 'true')
+{{success}}$services.localization.render('applauncher.administration.saved'){{/success}}
+#end
+
+{{html clean="false"}}
+#appLauncherConfig()
+#appLauncherConfirmDialog()
+{{/html}}
+
+== $services.localization.render('applauncher.administration.shortcuts.title') ==
+
+#if ($services.appLauncher.getCategories(false).isEmpty())
+{{info}}$services.localization.render('applauncher.administration.noCategory'){{/info}}
+#else
+{{html clean="false"}}
+&lt;p&gt;&lt;a class="btn btn-primary" href="$escapetool.xml("${appLauncherListURL}&amp;appLauncherForm=shortcut")"&gt;#appLauncherMessage('shortcut.new')&lt;/a&gt;&lt;/p&gt;
+{{/html}}
+#end
+
+{{liveData id="appLauncherShortcuts" source="app-launcher-shortcuts"}}{{/liveData}}
+
+== $services.localization.render('applauncher.administration.categories.title') ==
+
+{{html clean="false"}}
+&lt;p&gt;&lt;a class="btn btn-primary" href="$escapetool.xml("${appLauncherListURL}&amp;appLauncherForm=category")"&gt;#appLauncherMessage('category.new')&lt;/a&gt;&lt;/p&gt;
+{{/html}}
+
+{{liveData id="appLauncherCategories" source="app-launcher-categories"}}{{/liveData}}
+
+== $services.localization.render('applauncher.administration.labels.title') ==
+
+$services.localization.render('applauncher.administration.labels.hint')
+
+{{html clean="false"}}
+&lt;p&gt;&lt;a class="btn btn-primary" href="$escapetool.xml("${appLauncherListURL}&amp;appLauncherForm=label")"&gt;#appLauncherMessage('label.new')&lt;/a&gt;&lt;/p&gt;
+{{/html}}
+
+{{liveData id="appLauncherLabels" source="app-launcher-labels"}}{{/liveData}}
+
+== $services.localization.render('applauncher.administration.settings.title') ==
+
+{{html clean="false"}}
+#if ($appLauncherFormType == 'settings')
+  #appLauncherErrors($appLauncherResult.errors)
+  #set ($appLauncherNewDuration = $appLauncherResult.values.newDuration)
+#else
+  #set ($appLauncherNewDuration = $appLauncherAdmin.getNewDuration())
+#end
+&lt;form method="post" action="$escapetool.xml("${appLauncherListURL}&amp;appLauncherForm=settings")" class="xform app-launcher-admin-form"&gt;
+  &lt;input type="hidden" name="form_token" value="$!escapetool.xml($services.csrf.token)"/&gt;
+  &lt;dl&gt;
+    &lt;dt&gt;
+      &lt;label for="app-launcher-new-duration"&gt;#appLauncherMessage('settings.newDuration')&lt;/label&gt;
+      &lt;span class="xHint"&gt;#appLauncherMessage('settings.newDuration.hint')&lt;/span&gt;
+    &lt;/dt&gt;
+    &lt;dd&gt;&lt;input type="number" id="app-launcher-new-duration" name="newDuration" required min="0" max="365" step="1"
+      value="$!escapetool.xml($appLauncherNewDuration)"/&gt;&lt;/dd&gt;
+  &lt;/dl&gt;
+  &lt;p&gt;&lt;button type="submit" class="btn btn-primary"&gt;#appLauncherMessage('settings.save')&lt;/button&gt;&lt;/p&gt;
+&lt;/form&gt;
+{{/html}}
+#end
+{{/velocity}}</content>
+  <object>
+    <name>AppLauncher.Code.AdministrationSheet</name>
+    <number>0</number>
+    <className>XWiki.JavaScriptExtension</className>
+    <guid>3f6a2d8e-91c4-4b7a-a5e0-6d2c8b1f4e93</guid>
+    <class>
+      <name>XWiki.JavaScriptExtension</name>
+      <customClass/>
+      <customMapping/>
+      <defaultViewSheet/>
+      <defaultEditSheet/>
+      <defaultWeb/>
+      <nameField/>
+      <validationScript/>
+      <cache>
+        <cache>0</cache>
+        <defaultValue>long</defaultValue>
+        <disabled>0</disabled>
+        <displayType>select</displayType>
+        <freeText>forbidden</freeText>
+        <largeStorage>0</largeStorage>
+        <multiSelect>0</multiSelect>
+        <name>cache</name>
+        <number>5</number>
+        <prettyName>Caching policy</prettyName>
+        <relationalStorage>0</relationalStorage>
+        <separator> </separator>
+        <separators>|, </separators>
+        <size>1</size>
+        <unmodifiable>0</unmodifiable>
+        <values>long|short|default|forbid</values>
+        <classType>com.xpn.xwiki.objects.classes.StaticListClass</classType>
+      </cache>
+      <code>
+        <contenttype>PureText</contenttype>
+        <disabled>0</disabled>
+        <editor>PureText</editor>
+        <name>code</name>
+        <number>2</number>
+        <prettyName>Code</prettyName>
+        <rows>20</rows>
+        <size>50</size>
+        <unmodifiable>0</unmodifiable>
+        <classType>com.xpn.xwiki.objects.classes.TextAreaClass</classType>
+      </code>
+      <name>
+        <disabled>0</disabled>
+        <name>name</name>
+        <number>1</number>
+        <prettyName>Name</prettyName>
+        <size>30</size>
+        <unmodifiable>0</unmodifiable>
+        <classType>com.xpn.xwiki.objects.classes.StringClass</classType>
+      </name>
+      <parse>
+        <disabled>0</disabled>
+        <displayFormType>select</displayFormType>
+        <displayType>yesno</displayType>
+        <name>parse</name>
+        <number>4</number>
+        <prettyName>Parse content</prettyName>
+        <unmodifiable>0</unmodifiable>
+        <classType>com.xpn.xwiki.objects.classes.BooleanClass</classType>
+      </parse>
+      <use>
+        <cache>0</cache>
+        <disabled>0</disabled>
+        <displayType>select</displayType>
+        <freeText>forbidden</freeText>
+        <largeStorage>0</largeStorage>
+        <multiSelect>0</multiSelect>
+        <name>use</name>
+        <number>3</number>
+        <prettyName>Use this extension</prettyName>
+        <relationalStorage>0</relationalStorage>
+        <separator> </separator>
+        <separators>|, </separators>
+        <size>1</size>
+        <unmodifiable>0</unmodifiable>
+        <values>currentPage|onDemand|always</values>
+        <classType>com.xpn.xwiki.objects.classes.StaticListClass</classType>
+      </use>
+    </class>
+    <property>
+      <cache>long</cache>
+    </property>
+    <property>
+      <code>/*
+ * App Launcher administration: proposes an identifier while the name of a new entry is typed, and performs the actions
+ * of the tables (archive, restore, delete) after confirmation. Every rule is checked on the server.
+ */
+require(['jquery', 'bootstrap'], function($) {
+  'use strict';
+
+  const config = document.getElementById('app-launcher-admin-config');
+  if (!config) {
+    return;
+  }
+  const serviceURL = config.dataset.serviceUrl;
+
+  function capitalize(value) {
+    return value.charAt(0).toUpperCase() + value.slice(1);
+  }
+
+  // Identifier proposed from the name, as long as the administrator didn't type an identifier.
+  function initIdProposal(form) {
+    const name = form.querySelector('#app-launcher-name, #app-launcher-label, #app-launcher-text');
+    const id = form.querySelector('#app-launcher-id');
+    if (!name || !id) {
+      return;
+    }
+    let manual = id.value !== '';
+    let timer;
+    id.addEventListener('input', () =&gt; {
+      manual = id.value !== '';
+    });
+    name.addEventListener('input', () =&gt; {
+      if (manual) {
+        return;
+      }
+      clearTimeout(timer);
+      timer = setTimeout(() =&gt; {
+        const url = new URL(serviceURL, window.location.href);
+        url.searchParams.set('action', 'proposeId');
+        url.searchParams.set('type', form.dataset.appLauncherType);
+        url.searchParams.set('name', name.value);
+        fetch(url, {credentials: 'same-origin'}).then(response =&gt; response.json()).then(result =&gt; {
+          if (!manual &amp;&amp; result.success) {
+            id.value = result.id || '';
+          }
+        }).catch(() =&gt; {
+          // The administrator can still type the identifier.
+        });
+      }, 300);
+    });
+  }
+
+  document.querySelectorAll('.app-launcher-admin-form[data-app-launcher-creation="true"]').forEach(initIdProposal);
+
+  // Actions of the tables, confirmed in a dialog.
+  const dialog = $('#app-launcher-admin-confirm');
+  const message = dialog.find('.app-launcher-admin-confirm-message')[0];
+  const errors = dialog.find('.app-launcher-admin-confirm-errors')[0];
+  const confirmButton = dialog.find('.app-launcher-admin-confirm-yes');
+  let pendingAction = null;
+
+  $(document).on('click', '.app-launcher-admin-action', event =&gt; {
+    const button = event.currentTarget;
+    pendingAction = {
+      action: button.dataset.appLauncherAction,
+      type: button.dataset.appLauncherType,
+      id: button.dataset.appLauncherId
+    };
+    const key = 'confirm' + capitalize(pendingAction.action)
+      + (pendingAction.action === 'delete' ? capitalize(pendingAction.type) : '');
+    message.textContent = (config.dataset[key] || '').replace('{name}', button.dataset.appLauncherName);
+    errors.textContent = '';
+    confirmButton.prop('disabled', false);
+    dialog.modal('show');
+  });
+
+  confirmButton.on('click', () =&gt; {
+    if (!pendingAction) {
+      return;
+    }
+    confirmButton.prop('disabled', true);
+    const body = new URLSearchParams(pendingAction);
+    body.set('form_token', config.dataset.token);
+    fetch(serviceURL, {method: 'POST', body, credentials: 'same-origin'}).then(response =&gt; response.json())
+      .then(result =&gt; {
+        if (result.success) {
+          window.location.reload();
+        } else {
+          errors.textContent = result.errors.join(' ');
+          confirmButton.prop('disabled', false);
+        }
+      }).catch(() =&gt; {
+        errors.textContent = config.dataset.errorNetwork;
+        confirmButton.prop('disabled', false);
+      });
+  });
+});</code>
+    </property>
+    <property>
+      <name>App Launcher administration</name>
+    </property>
+    <property>
+      <parse>0</parse>
+    </property>
+    <property>
+      <use>onDemand</use>
+    </property>
+  </object>
+  <object>
+    <name>AppLauncher.Code.AdministrationSheet</name>
+    <number>0</number>
+    <className>XWiki.StyleSheetExtension</className>
+    <guid>8b1e4c7d-2a59-4f30-9c6e-5d7a3e2f1b84</guid>
+    <class>
+      <name>XWiki.StyleSheetExtension</name>
+      <customClass/>
+      <customMapping/>
+      <defaultViewSheet/>
+      <defaultEditSheet/>
+      <defaultWeb/>
+      <nameField/>
+      <validationScript/>
+      <cache>
+        <cache>0</cache>
+        <defaultValue>long</defaultValue>
+        <disabled>0</disabled>
+        <displayType>select</displayType>
+        <freeText>forbidden</freeText>
+        <largeStorage>0</largeStorage>
+        <multiSelect>0</multiSelect>
+        <name>cache</name>
+        <number>5</number>
+        <prettyName>Caching policy</prettyName>
+        <relationalStorage>0</relationalStorage>
+        <separator> </separator>
+        <separators>|, </separators>
+        <size>1</size>
+        <unmodifiable>0</unmodifiable>
+        <values>long|short|default|forbid</values>
+        <classType>com.xpn.xwiki.objects.classes.StaticListClass</classType>
+      </cache>
+      <code>
+        <contenttype>PureText</contenttype>
+        <disabled>0</disabled>
+        <editor>PureText</editor>
+        <name>code</name>
+        <number>2</number>
+        <prettyName>Code</prettyName>
+        <rows>20</rows>
+        <size>50</size>
+        <unmodifiable>0</unmodifiable>
+        <classType>com.xpn.xwiki.objects.classes.TextAreaClass</classType>
+      </code>
+      <contentType>
+        <cache>0</cache>
+        <disabled>0</disabled>
+        <displayType>select</displayType>
+        <freeText>forbidden</freeText>
+        <largeStorage>0</largeStorage>
+        <multiSelect>0</multiSelect>
+        <name>contentType</name>
+        <number>6</number>
+        <prettyName>Content Type</prettyName>
+        <relationalStorage>0</relationalStorage>
+        <separator> </separator>
+        <separators>|, </separators>
+        <size>1</size>
+        <unmodifiable>0</unmodifiable>
+        <values>CSS|LESS</values>
+        <classType>com.xpn.xwiki.objects.classes.StaticListClass</classType>
+      </contentType>
+      <name>
+        <disabled>0</disabled>
+        <name>name</name>
+        <number>1</number>
+        <prettyName>Name</prettyName>
+        <size>30</size>
+        <unmodifiable>0</unmodifiable>
+        <classType>com.xpn.xwiki.objects.classes.StringClass</classType>
+      </name>
+      <parse>
+        <disabled>0</disabled>
+        <displayFormType>select</displayFormType>
+        <displayType>yesno</displayType>
+        <name>parse</name>
+        <number>4</number>
+        <prettyName>Parse content</prettyName>
+        <unmodifiable>0</unmodifiable>
+        <classType>com.xpn.xwiki.objects.classes.BooleanClass</classType>
+      </parse>
+      <use>
+        <cache>0</cache>
+        <disabled>0</disabled>
+        <displayType>select</displayType>
+        <freeText>forbidden</freeText>
+        <largeStorage>0</largeStorage>
+        <multiSelect>0</multiSelect>
+        <name>use</name>
+        <number>3</number>
+        <prettyName>Use this extension</prettyName>
+        <relationalStorage>0</relationalStorage>
+        <separator> </separator>
+        <separators>|, </separators>
+        <size>1</size>
+        <unmodifiable>0</unmodifiable>
+        <values>currentPage|onDemand|always</values>
+        <classType>com.xpn.xwiki.objects.classes.StaticListClass</classType>
+      </use>
+    </class>
+    <property>
+      <cache>long</cache>
+    </property>
+    <property>
+      <code>.app-launcher-admin-logo {
+  max-height: 24px;
+  max-width: 48px;
+}
+
+.app-launcher-admin-current-logo {
+  display: block;
+  max-height: 48px;
+  max-width: 96px;
+  margin-bottom: 0.5em;
+}
+
+/* The tables must fit the narrow column of the administration, the actions included. */
+#appLauncherShortcuts table,
+#appLauncherCategories table {
+  font-size: .9em;
+}
+
+#appLauncherShortcuts th,
+#appLauncherShortcuts td,
+#appLauncherCategories th,
+#appLauncherCategories td {
+  padding-right: 3px;
+  padding-left: 3px;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+/* The filters follow the width of their column instead of widening it. */
+#appLauncherShortcuts thead input,
+#appLauncherShortcuts thead .selectize-control,
+#appLauncherShortcuts thead select,
+#appLauncherCategories thead input,
+#appLauncherCategories thead .selectize-control,
+#appLauncherCategories thead select {
+  width: 100%;
+  min-width: 0;
+}
+
+#appLauncherShortcuts thead .selectize-input,
+#appLauncherCategories thead .selectize-input {
+  padding-right: 14px;
+  padding-left: 4px;
+}
+
+/* Nor are the values cut in the middle of a word. */
+#appLauncherShortcuts tbody td *,
+#appLauncherCategories tbody td * {
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+/* One action per line. */
+.app-launcher-admin-action {
+  display: block;
+  width: 100%;
+  margin-bottom: .25em;
+}
+
+/* LiveData forbids to wrap the headers, which makes the columns much wider than their values. */
+#appLauncherShortcuts thead .handle,
+#appLauncherShortcuts thead .property-name,
+#appLauncherCategories thead .handle,
+#appLauncherCategories thead .property-name {
+  white-space: normal;
+}
+
+#appLauncherShortcuts thead .handle,
+#appLauncherCategories thead .handle {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+#appLauncherShortcuts thead .sort-icon,
+#appLauncherCategories thead .sort-icon {
+  padding-left: 2px;
+}</code>
+    </property>
+    <property>
+      <contentType>CSS</contentType>
+    </property>
+    <property>
+      <name>App Launcher administration</name>
+    </property>
+    <property>
+      <parse>0</parse>
+    </property>
+    <property>
+      <use>onDemand</use>
+    </property>
+  </object>
+</xwikidoc>

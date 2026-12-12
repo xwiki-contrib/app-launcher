@@ -1,0 +1,10 @@
+.runTransformations
+.#-----------------------------------------------------
+.input|xwiki/2.1
+.#-----------------------------------------------------
+{{app-launcher title="Tools" display="icons"/}}
+.#-----------------------------------------------------
+.expect|xhtml/1.0
+.#-----------------------------------------------------
+<div class="app-launcher-block app-launcher-icons" data-app-launcher-block="favorites"><p class="app-launcher-title">Tools</p><ul class="app-launcher-cards"><li class="app-launcher-card" data-app-launcher-id="ci"><span class="wikiexternallink"><a class="app-launcher-card-link" target="_blank" rel="noopener noreferrer" title="CI" href="https://ci.example.org"><img src="/xwiki/bin/download/AppLauncher/Media/ci.png" class="app-launcher-card-icon" alt=""/><span class="app-launcher-card-name">CI</span><span class="sr-only">applauncher.shortcut.newWindow</span></a></span></li></ul></div>
+.#-----------------------------------------------------

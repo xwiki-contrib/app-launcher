@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+ * See the NOTICE file distributed with this work for additional
+ * information regarding copyright ownership.
+ *
+ * This is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU Lesser General Public License as
+ * published by the Free Software Foundation; either version 2.1 of
+ * the License, or (at your option) any later version.
+ *
+ * This software is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this software; if not, write to the Free
+ * Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA
+ * 02110-1301 USA, or see the FSF site: http://www.fsf.org.
+-->
+
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.xwiki.contrib</groupId>
+    <artifactId>parent-platform</artifactId>
+    <version>17.10</version>
+  </parent>
+  <groupId>org.xwiki.contrib.applauncher</groupId>
+  <artifactId>app-launcher</artifactId>
+  <version>1.0.0-SNAPSHOT</version>
+  <name>App Launcher - Parent POM</name>
+  <packaging>pom</packaging>
+  <description>Catalog of approved web applications, displayed as personal favorites or as page-level
+    selections through the app-launcher macro.</description>
+  <properties>
+    <!-- The parent POM builds the issueManagement section from this Jira project key -->
+    <xwiki.issueManagement.jira.id>APPLAUNCH</xwiki.issueManagement.jira.id>
+    <!-- Load Mockito as a Java agent in the test JVMs. Otherwise it attaches itself at runtime and, with Java 21,
+      prints a warning that the XWiki console check reports as a test failure. The parent POM adds this property to
+      the surefire command line. -->
+    <argLine>-javaagent:${project.build.directory}/mockito-agent.jar</argLine>
+  </properties>
+  <scm>
+    <connection>scm:git:git://github.com/xwiki-contrib/app-launcher.git</connection>
+    <developerConnection>scm:git:git@github.com:xwiki-contrib/app-launcher.git</developerConnection>
+    <url>https://github.com/xwiki-contrib/app-launcher/tree/main</url>
+    <tag>HEAD</tag>
+  </scm>
+  <developers>
+    <developer>
+      <id>christophe-nc</id>
+      <name>Christophe Neria</name>
+      <email>18612200+christophe-nc@users.noreply.github.com</email>
+    </developer>
+  </developers>
+  <repositories>
+    <!-- XWiki artifacts are not published on Maven Central. -->
+    <repository>
+      <id>xwiki-public</id>
+      <name>XWiki public Maven repository</name>
+      <url>https://nexus.xwiki.org/nexus/content/groups/public/</url>
+      <snapshots>
+        <enabled>false</enabled>
+      </snapshots>
+    </repository>
+  </repositories>
+  <pluginRepositories>
+    <!-- Needed for the XWiki Maven plugins and enforcer rules declared by the parent POM. -->
+    <pluginRepository>
+      <id>xwiki-public</id>
+      <name>XWiki public Maven repository</name>
+      <url>https://nexus.xwiki.org/nexus/content/groups/public/</url>
+      <snapshots>
+        <enabled>false</enabled>
+      </snapshots>
+    </pluginRepository>
+  </pluginRepositories>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <!-- Copy Mockito to the path expected by the argLine property -->
+            <id>copy-mockito-agent</id>
+            <phase>process-test-resources</phase>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <configuration>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>org.mockito</groupId>
+                  <artifactId>mockito-core</artifactId>
+                  <version>${mockito.version}</version>
+                  <destFileName>mockito-agent.jar</destFileName>
+                </artifactItem>
+              </artifactItems>
+              <outputDirectory>${project.build.directory}</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+  <modules>
+    <module>app-launcher-api</module>
+    <module>app-launcher-default</module>
+    <module>app-launcher-picker</module>
+    <module>app-launcher-macro</module>
+    <module>app-launcher-rest</module>
+    <module>app-launcher-script</module>
+    <module>app-launcher-ui</module>
+    <module>app-launcher-test</module>
+  </modules>
+</project>

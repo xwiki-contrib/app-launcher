@@ -1,0 +1,2 @@
+org.xwiki.contrib.applauncher.script.AdministrationScriptService
+org.xwiki.contrib.applauncher.script.AppLauncherScriptService

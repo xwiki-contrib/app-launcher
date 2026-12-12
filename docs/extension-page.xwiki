@@ -1,0 +1,107 @@
+= Description =
+
+App Launcher manages a **catalog of shortcuts to the web applications** approved by an organization (CI server, issue tracker, monitoring, HR tools...) and displays them where users need them.
+
+* **Administrators** maintain the catalog: shortcuts (name, description, logo, URL) grouped in categories, with optional labels. A shortcut can be //mandatory// (always shown to every user), //recommended// (highlighted, but optional) or archived.
+* **Users** star their favorite shortcuts and reorder them on the "Applications" page.
+* **Contributors** insert the ##app-launcher## macro in any page to display the reader's favorites, the default shortcuts, or a selection picked visually in the WYSIWYG macro editor.
+* **Everyone** browses the whole catalog on the "Applications" page. **Logged-in users** can suggest an application to the administrators.
+
+It does not bookmark wiki pages (see Favorites or Advanced Bookmarks for that): its shortcuts point to external web applications and the catalog is managed centrally.
+
+[[image:applications.png||width="800" alt="The Applications page, with the applications grouped by category"]]
+
+= Installation =
+
+Install the extension from the Extension Manager (search for "App Launcher"). The extension needs no programming right to be used.
+
+After the installation, the "Applications" page is available at ##AppLauncher.WebHome##, also reachable from the "App Launcher" entry of the applications menu, and the administration is in "Administration > Content > App Launcher".
+
+= Usage =
+
+== Managing the catalog ==
+
+Open "Administration > Content > App Launcher" (administration rights required). The section has four parts:
+
+* **Applications**: the shortcuts. Each one has a name, an identifier (2 to 50 lowercase letters, digits or hyphens, which cannot be changed later), a description, a category, a URL (##http## or ##https## only), an optional logo and an optional label. Mark a shortcut "Mandatory" to show it to every user, or "Recommended" to highlight it. Archive a shortcut to hide it without deleting it.
+* **Categories**: groups of shortcuts, with a display order.
+* **Labels**: short texts such as "Beta" or "Maintenance", displayed on the tile of the shortcuts that carry one.
+* **New applications**: the number of days (0 to 365, 14 by default) during which a newly created shortcut carries a "New" badge. 0 disables the badge.
+
+[[image:admin-shortcut-form.png||width="800" alt="The form used to create an application in the administration"]]
+
+== Displaying shortcuts with the macro ==
+
+Insert the ##app-launcher## macro from the macro editor, or write it in the page source:
+
+{{code language="none"}}
+{{app-launcher/}}
+
+{{app-launcher source="selection" apps="ci,git,monitoring" display="bar" title="Quick links"/}}
+{{/code}}
+
+|=Parameter|=Values|=Default|=Meaning
+|##source##|##favorites##, ##personal##, ##default##, ##selection##|##favorites##|The mandatory shortcuts and the favorites of the reader ("Personal + mandatory" in the editor); the favorites only ("Personal only"); the mandatory shortcuts only ("Mandatory only"); or the shortcuts listed in ##apps## ("Selected apps only")
+|##apps##|identifiers separated by commas| |Shortcuts to display, in order (##source="selection"## only)
+|##display##|##cards##, ##bar##, ##icons##|##cards##|Tiles with the logo above the name; horizontal cards; small logos only
+|##title##|text| |Title displayed above the shortcuts
+|##limit##|number, at least 1| |Maximum number of favorites displayed (##favorites## and ##personal## only)
+
+The ##favorites##, ##personal## and ##default## sources show the shortcuts of the **user who views the page**, whatever the page. A visitor who is not logged in sees the mandatory shortcuts for ##favorites##, and nothing for ##personal##. Archived or deleted shortcuts are never displayed.
+
+|[[image:macro-cards.png||width="400" alt="Applications displayed as cards"]]|[[image:macro-bar.png||width="400" alt="Applications displayed as a bar"]]
+|##display="cards"##|##display="bar"##
+
+[[image:macro-icons.png||width="400" alt="Applications displayed as icons"]]
+##display="icons"##
+
+== Choosing the shortcuts in the editor ==
+
+In the WYSIWYG editor, with the "Selected apps only" source, the "Applications" parameter is a visual picker: the catalog is grouped in categories that can be opened or closed, with logos and a search filter, shortcuts are selected with check boxes, and the order of the selection is changed by drag and drop or with the arrow buttons. Nobody has to type an identifier.
+
+[[image:macro-editor.png||width="500" alt="The visual picker of the macro editor"]]
+
+When a block is empty or some of its shortcuts are no longer available, contributors see a hint in the page; readers see nothing.
+
+== Managing your favorites ==
+
+With the ##favorites## and ##personal## sources, each tile has a star: click it to add the shortcut to your applications or to remove it. The star of a mandatory shortcut is greyed out, because it cannot be removed. The last tile, "Manage my apps", leads to the "My applications" tab of the "Applications" page, where shortcuts are reordered by drag and drop or with the arrow buttons. Changes are saved immediately and apply to every block of the page.
+
+The "i" button of a tile opens the details of the application: logo, name, URL, description and category.
+
+== The Applications page ==
+
+The "Applications" page (##AppLauncher.WebHome##) lists the whole catalog, grouped by category, with a text search that ignores accents and case. Two tabs show "All applications" and, for logged-in users, "My applications"; category buttons filter the whole catalog. The recommended applications that the user has not added yet come first. "New" and "Recommended" badges and labels are shown on the tiles.
+
+== Suggesting an application ==
+
+A logged-in user clicks "Suggest an application" on the "Applications" page and fills in the name and URL (required), then optionally a description, a category and a comment. The suggestion is sent to the members of the ##XWiki.XWikiAdminGroup## group as an XWiki notification and, for those who have an e-mail address, as an e-mail (a mail server must be configured in the wiki). The extension stores nothing.
+
+[[image:suggest.png||width="500" alt="The window used to suggest an application"]]
+
+= For developers =
+
+* Script service: ##$services.appLauncher##.
+* REST resources under ##/rest/wikis/{wiki}/app-launcher/##: ##shortcuts##, ##categories##, ##favorites## and ##suggestions##. Writes require the XWiki CSRF token.
+* The public API (##app-launcher-api##) is annotated ##@Unstable## until a stable release.
+
+= Prerequisites and compatibility =
+
+|XWiki|17.10.2 (LTS) and later
+|Java|17 and later
+
+= Known issues =
+
+* Each user can send up to 5 suggestions per hour. This counter is kept in memory and reset when XWiki restarts.
+* Nested groups of ##XWiki.XWikiAdminGroup## do not receive suggestions, only its direct members.
+
+= Release notes =
+
+== 1.0.0 ==
+
+First release.
+
+= Sources and issues =
+
+* Source code and license: GNU LGPL 2.1 or later.
+* Report issues in the JIRA project of the extension.

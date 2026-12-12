@@ -1,0 +1,51 @@
+## ---------------------------------------------------------------------------
+## See the NOTICE file distributed with this work for additional
+## information regarding copyright ownership.
+##
+## This is free software; you can redistribute it and/or modify it
+## under the terms of the GNU Lesser General Public License as
+## published by the Free Software Foundation; either version 2.1 of
+## the License, or (at your option) any later version.
+##
+## This software is distributed in the hope that it will be useful,
+## but WITHOUT ANY WARRANTY; without even the implied warranty of
+## MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+## Lesser General Public License for more details.
+##
+## You should have received a copy of the GNU Lesser General Public
+## License along with this software; if not, write to the Free
+## Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA
+## 02110-1301 USA, or see the FSF site: http://www.fsf.org.
+## ---------------------------------------------------------------------------
+## Shortcut picker displayed by the WYSIWYG macro editor for parameters annotated with
+## @PropertyDisplayType(ShortcutList.class).
+##
+## The macro editor renders this template with the parameter's default value, then sets the current value on the
+## field whose name is the parameter identifier, and finally submits every named form field. Hence the hidden input
+## carries the real value ("id1,id2,...") while the controls built by app-launcher/picker.js have no name and only update
+## the hidden input. The catalog is loaded by the script from the REST API of the current wiki.
+#set ($discard = $xwiki.ssrx.use('app-launcher/picker.css'))
+#set ($discard = $xwiki.jsrx.use('app-launcher/picker.js'))
+#set ($appLauncherValue = '')
+#if ($displayer.value && $displayer.value.size() > 0)
+  #set ($appLauncherValue = $stringtool.join($displayer.value, ','))
+#end
+## Labels used by the script. Placeholders are kept ({0}, {1}...) and filled by the script.
+#set ($appLauncherPlain = $services.rendering.resolveSyntax('plain/1.0'))
+#set ($appLauncherPlaceholders = ['{0}', '{1}', '{2}'])
+#set ($appLauncherL10n = {})
+#set ($appLauncherKeys = ['selection', 'selection.empty', 'catalog', 'filter', 'filter.placeholder', 'filter.noMatch'])
+#set ($discard = $appLauncherKeys.addAll(['moveUp', 'moveDown', 'remove', 'moved', 'unavailable']))
+#set ($discard = $appLauncherKeys.addAll(['loading', 'loadError', 'emptyCatalog', 'recommended', 'recommendedBadge', 'newBadge']))
+#set ($discard = $appLauncherKeys.addAll(['expandAll', 'collapseAll', 'selectedCount']))
+#foreach ($appLauncherKey in $appLauncherKeys)
+  #set ($appLauncherLabel = $services.localization.render("applauncher.picker.$appLauncherKey", $appLauncherPlain, $appLauncherPlaceholders))
+  #set ($discard = $appLauncherL10n.put($appLauncherKey, $appLauncherLabel))
+#end
+#set ($appLauncherRestURL = "$request.contextPath/rest/wikis/$escapetool.url($xcontext.database)/app-launcher")
+<div class="app-launcher-picker" data-app-launcher-rest-url="$escapetool.xml($appLauncherRestURL)"
+    data-app-launcher-l10n="$escapetool.xml($jsontool.serialize($appLauncherL10n))">
+  <input type="hidden" class="app-launcher-picker-value"
+    name="$escapetool.xml($displayer.parameters.name)" value="$escapetool.xml($appLauncherValue)"/>
+  <div class="app-launcher-picker-ui"></div>
+</div>

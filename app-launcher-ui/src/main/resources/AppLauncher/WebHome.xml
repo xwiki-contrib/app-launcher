@@ -1,0 +1,228 @@
+<?xml version="1.1" encoding="UTF-8"?>
+
+<!--
+ * See the NOTICE file distributed with this work for additional
+ * information regarding copyright ownership.
+ *
+ * This is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU Lesser General Public License as
+ * published by the Free Software Foundation; either version 2.1 of
+ * the License, or (at your option) any later version.
+ *
+ * This software is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this software; if not, write to the Free
+ * Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA
+ * 02110-1301 USA, or see the FSF site: http://www.fsf.org.
+-->
+
+<xwikidoc version="1.4" reference="AppLauncher.WebHome" locale="">
+  <web>AppLauncher</web>
+  <name>WebHome</name>
+  <language/>
+  <defaultLanguage/>
+  <translation>0</translation>
+  <creator>xwiki:XWiki.Admin</creator>
+  <parent>Main.WebHome</parent>
+  <author>xwiki:XWiki.Admin</author>
+  <contentAuthor>xwiki:XWiki.Admin</contentAuthor>
+  <version>1.1</version>
+  <title>$services.localization.render('applauncher.apps.title')</title>
+  <comment/>
+  <minorEdit>false</minorEdit>
+  <syntaxId>xwiki/2.1</syntaxId>
+  <hidden>false</hidden>
+  <content>{{velocity output="false"}}
+## Applications page: the whole catalog grouped by category, with a text search, a tab for the applications of the
+## user and buttons filtering by category. The cards have the markup of the "bar" display of the app-launcher macro (see AbstractShortcutLayout):
+## favorites.js adds the information and star buttons. Rights and rules are implemented in Java ($services.appLauncher).
+#set ($appLauncherCategories = $services.appLauncher.getCategories(false))
+#set ($appLauncherShortcuts = $services.appLauncher.getShortcuts(false))
+#set ($appLauncherUser = $xcontext.userReference)
+##
+#macro (appLauncherText $key)$escapetool.xml($services.localization.render($key))#end
+##
+#set ($appLauncherByCategory = {})
+#foreach ($appLauncherShortcut in $appLauncherShortcuts)
+  #set ($appLauncherCategoryId = $appLauncherShortcut.categoryId())
+  #if (!$appLauncherByCategory.containsKey($appLauncherCategoryId))
+    #set ($discard = $appLauncherByCategory.put($appLauncherCategoryId, []))
+  #end
+  #set ($discard = $appLauncherByCategory.get($appLauncherCategoryId).add($appLauncherShortcut))
+#end
+## The categories that have at least one shortcut, in the order of the catalog.
+#set ($appLauncherDisplayed = [])
+#foreach ($appLauncherCategory in $appLauncherCategories)
+  #if ($appLauncherByCategory.containsKey($appLauncherCategory.id()))
+    #set ($discard = $appLauncherDisplayed.add($appLauncherCategory))
+  #end
+#end
+## The labels read by favorites.js (same keys as ScriptLabels.ACTION_KEYS).
+#set ($appLauncherLabels = {})
+#foreach ($appLauncherKey in ['actions.information', 'actions.add', 'actions.remove', 'actions.mandatory', 'actions.url', 'actions.description', 'actions.category', 'actions.new', 'actions.labels', 'user.close', 'user.saved', 'user.saveError', 'user.loadError', 'shortcut.newWindow'])
+  #set ($discard = $appLauncherLabels.put($appLauncherKey, $services.localization.render("applauncher.$appLauncherKey")))
+#end
+##
+#macro (appLauncherCard $shortcut)
+  #set ($appLauncherId = $shortcut.id())
+  #set ($appLauncherName = $shortcut.name())
+  #set ($appLauncherDescription = $shortcut.description())
+  #set ($appLauncherIcon = $shortcut.iconUrl().orElse(''))
+  &lt;li class="app-launcher-card" data-app-launcher-id="$escapetool.xml($appLauncherId)" data-app-launcher-search="$escapetool.xml("$appLauncherName $appLauncherDescription")"#if ($shortcut.recommended()) data-app-launcher-recommended="true"#end&gt;
+    &lt;span class="wikiexternallink"&gt;
+      &lt;a class="app-launcher-card-link" href="$escapetool.xml($shortcut.url().toString())" target="_blank" rel="noopener noreferrer"#if ("$!appLauncherDescription.trim()" != '') title="$escapetool.xml($appLauncherDescription)"#end&gt;
+        #if ("$appLauncherIcon" != '')
+          &lt;img class="app-launcher-card-icon" src="$escapetool.xml($appLauncherIcon)" alt=""/&gt;
+        #else
+          #set ($appLauncherColor = (($appLauncherId.hashCode() % 8) + 8) % 8)
+          &lt;span class="app-launcher-card-icon app-launcher-initial app-launcher-initial-$appLauncherColor" aria-hidden="true"&gt;$escapetool.xml($appLauncherName.substring(0, 1).toUpperCase())&lt;/span&gt;
+        #end
+        &lt;span class="app-launcher-card-text"&gt;
+          &lt;span class="app-launcher-card-name"&gt;$escapetool.xml($appLauncherName)&lt;/span&gt;
+          #set ($appLauncherNew = $services.appLauncher.isNew($shortcut))
+          #if ($shortcut.recommended())
+            &lt;span class="app-launcher-badge"&gt;#appLauncherText('applauncher.actions.recommended')&lt;/span&gt;
+          #end
+          #set ($appLauncherTag = $NULL)
+          #if ("$!shortcut.labelId()" != '')
+            #set ($appLauncherTag = $services.appLauncher.getLabel($shortcut.labelId()))
+          #end
+          #if ($appLauncherNew)
+            &lt;span class="app-launcher-badge app-launcher-badge-new"&gt;#appLauncherText('applauncher.actions.new')&lt;/span&gt;
+          #elseif ($appLauncherTag &amp;&amp; !$appLauncherTag.archived())
+            &lt;span class="app-launcher-badge app-launcher-badge-label"&gt;$escapetool.xml($appLauncherTag.text())&lt;/span&gt;
+          #end
+        &lt;/span&gt;
+        &lt;span class="sr-only"&gt;#appLauncherText('applauncher.shortcut.newWindow')&lt;/span&gt;
+      &lt;/a&gt;
+    &lt;/span&gt;
+  &lt;/li&gt;
+#end
+{{/velocity}}
+
+{{velocity}}
+#set ($discard = $xwiki.ssrx.use('app-launcher/app-launcher.css'))
+#set ($discard = $xwiki.jsrx.use('app-launcher/favorites.js'))
+#set ($discard = $xwiki.ssx.use('AppLauncher.Code.Applications'))
+#set ($discard = $xwiki.jsx.use('AppLauncher.Code.Applications'))
+## Wiki syntax lines are not indented, so that macros are recognized.
+#if ($appLauncherDisplayed.isEmpty())
+{{info}}$services.localization.render('applauncher.apps.catalogEmpty'){{/info}}
+#else
+{{html clean="false"}}
+&lt;div class="app-launcher-page" id="app-launcher-page"&gt;
+  &lt;div class="app-launcher-page-main"&gt;
+    &lt;nav class="app-launcher-page-nav" aria-label="#appLauncherText('applauncher.apps.navigation')"&gt;
+      ## A guest has no applications of their own: no tabs.
+      #if ($appLauncherUser)
+        &lt;div class="app-launcher-page-tabs"&gt;
+          &lt;button type="button" class="btn btn-lg btn-primary app-launcher-page-filter app-launcher-page-tab" data-filter="all" aria-current="true"&gt;#appLauncherText('applauncher.apps.all')&lt;/button&gt;
+          &lt;button type="button" class="btn btn-lg btn-default app-launcher-page-filter app-launcher-page-tab" data-filter="mine"&gt;#appLauncherText('applauncher.apps.mine')&lt;/button&gt;
+        &lt;/div&gt;
+      #end
+      &lt;div class="app-launcher-page-categories" role="group" aria-label="#appLauncherText('applauncher.apps.categories')"&gt;
+        &lt;span class="app-launcher-page-categories-title" aria-hidden="true"&gt;#appLauncherText('applauncher.apps.categories')&lt;/span&gt;
+        &lt;button type="button" class="btn btn-primary app-launcher-page-filter" data-filter="all" aria-current="true"&gt;#appLauncherText('applauncher.apps.categories.all')&lt;/button&gt;
+        #foreach ($appLauncherCategory in $appLauncherDisplayed)
+          &lt;button type="button" class="btn btn-default app-launcher-page-filter" data-filter="category:$escapetool.xml($appLauncherCategory.id())"&gt;$escapetool.xml($appLauncherCategory.label())&lt;/button&gt;
+        #end
+      &lt;/div&gt;
+    &lt;/nav&gt;
+    &lt;div class="app-launcher-page-toolbar"&gt;
+      &lt;div class="app-launcher-page-search"&gt;
+        &lt;label class="sr-only" for="app-launcher-page-search"&gt;#appLauncherText('applauncher.apps.search')&lt;/label&gt;
+        &lt;input type="search" id="app-launcher-page-search" class="form-control" autocomplete="off" placeholder="#appLauncherText('applauncher.apps.search.placeholder')"/&gt;
+      &lt;/div&gt;
+      ## Only a logged-in user can suggest an application; the server checks it again.
+      #if ($appLauncherUser)
+        &lt;button type="button" class="btn btn-default app-launcher-suggest-open" aria-haspopup="dialog"&gt;#appLauncherText('applauncher.suggestion.button')&lt;/button&gt;
+      #end
+    &lt;/div&gt;
+    #if ($appLauncherUser)
+      &lt;dialog class="app-launcher-suggest" id="app-launcher-suggest" aria-labelledby="app-launcher-suggest-title"&gt;
+        &lt;h2 id="app-launcher-suggest-title"&gt;#appLauncherText('applauncher.suggestion.dialog.title')&lt;/h2&gt;
+        &lt;form class="app-launcher-suggest-form" novalidate&gt;
+          &lt;p&gt;#appLauncherText('applauncher.suggestion.dialog.intro')&lt;/p&gt;
+          &lt;div class="form-group"&gt;
+            &lt;label for="app-launcher-suggest-name"&gt;#appLauncherText('applauncher.suggestion.field.name')&lt;/label&gt;
+            &lt;input type="text" class="form-control" id="app-launcher-suggest-name" name="name" maxlength="60" required="required"/&gt;
+          &lt;/div&gt;
+          &lt;div class="form-group"&gt;
+            &lt;label for="app-launcher-suggest-url"&gt;#appLauncherText('applauncher.suggestion.field.url')&lt;/label&gt;
+            &lt;input type="url" class="form-control" id="app-launcher-suggest-url" name="url" maxlength="2048" required="required" placeholder="https://"/&gt;
+          &lt;/div&gt;
+          &lt;div class="form-group"&gt;
+            &lt;label for="app-launcher-suggest-description"&gt;#appLauncherText('applauncher.suggestion.field.description')&lt;/label&gt;
+            &lt;input type="text" class="form-control" id="app-launcher-suggest-description" name="description" maxlength="200"/&gt;
+          &lt;/div&gt;
+          &lt;div class="form-group"&gt;
+            &lt;label for="app-launcher-suggest-category"&gt;#appLauncherText('applauncher.suggestion.field.category')&lt;/label&gt;
+            &lt;select class="form-control" id="app-launcher-suggest-category" name="category"&gt;
+              &lt;option value=""&gt;#appLauncherText('applauncher.suggestion.field.category.none')&lt;/option&gt;
+              #foreach ($appLauncherCategory in $appLauncherCategories)
+                &lt;option value="$escapetool.xml($appLauncherCategory.id())"&gt;$escapetool.xml($appLauncherCategory.label())&lt;/option&gt;
+              #end
+            &lt;/select&gt;
+          &lt;/div&gt;
+          &lt;div class="form-group"&gt;
+            &lt;label for="app-launcher-suggest-comment"&gt;#appLauncherText('applauncher.suggestion.field.comment')&lt;/label&gt;
+            &lt;textarea class="form-control" id="app-launcher-suggest-comment" name="comment" rows="3" maxlength="500"&gt;&lt;/textarea&gt;
+          &lt;/div&gt;
+          &lt;p class="app-launcher-suggest-error text-danger" role="alert" hidden&gt;&lt;/p&gt;
+          &lt;div class="app-launcher-suggest-buttons"&gt;
+            &lt;button type="submit" class="btn btn-primary"&gt;#appLauncherText('applauncher.suggestion.submit')&lt;/button&gt;
+            &lt;button type="button" class="btn btn-default app-launcher-suggest-cancel"&gt;#appLauncherText('applauncher.suggestion.cancel')&lt;/button&gt;
+          &lt;/div&gt;
+        &lt;/form&gt;
+        &lt;div class="app-launcher-suggest-done" hidden&gt;
+          &lt;p role="status" class="app-launcher-suggest-success"&gt;#appLauncherText('applauncher.suggestion.success')&lt;/p&gt;
+          &lt;button type="button" class="btn btn-primary app-launcher-suggest-cancel"&gt;#appLauncherText('applauncher.suggestion.close')&lt;/button&gt;
+        &lt;/div&gt;
+        &lt;span hidden data-error-default="$escapetool.xml($services.localization.render('applauncher.suggestion.error'))"&gt;&lt;/span&gt;
+      &lt;/dialog&gt;
+    #end
+    &lt;p class="app-launcher-page-message app-launcher-page-no-match" role="status" hidden&gt;#appLauncherText('applauncher.apps.noMatch')&lt;/p&gt;
+    &lt;p class="app-launcher-page-message app-launcher-page-mine-empty" role="status" hidden&gt;#appLauncherText('applauncher.apps.mine.empty')&lt;/p&gt;
+    &lt;p class="app-launcher-page-message app-launcher-page-mine-error" role="alert" hidden&gt;#appLauncherText('applauncher.apps.mine.loadError')&lt;/p&gt;
+    ## "My applications": Applications.js moves the cards of the user here, in their order, to let them be reordered.
+    #if ($appLauncherUser)
+      &lt;section class="app-launcher-page-mine" hidden data-move-before="$escapetool.xml($services.localization.render('applauncher.apps.mine.moveBefore', ['{0}']))" data-move-after="$escapetool.xml($services.localization.render('applauncher.apps.mine.moveAfter', ['{0}']))" data-moved="$escapetool.xml($services.localization.render('applauncher.picker.moved', ['{0}', '{1}', '{2}']))"&gt;
+        &lt;h2&gt;#appLauncherText('applauncher.apps.mine')&lt;/h2&gt;
+        &lt;p class="app-launcher-page-order-hint"&gt;#appLauncherText('applauncher.apps.mine.orderHint')&lt;/p&gt;
+        &lt;p class="sr-only app-launcher-page-order-status" role="status"&gt;&lt;/p&gt;
+        &lt;div class="app-launcher-block app-launcher-bar" data-app-launcher-block="all" data-app-launcher-actions="true" data-app-launcher-user="true" data-app-launcher-labels="$escapetool.xml($jsontool.serialize($appLauncherLabels))"&gt;
+          &lt;ul class="app-launcher-cards"&gt;&lt;/ul&gt;
+        &lt;/div&gt;
+      &lt;/section&gt;
+    #end
+    ## The recommended applications the user doesn't have yet: Applications.js moves their cards here.
+    #if ($appLauncherUser)
+      &lt;section class="app-launcher-page-recommended" hidden&gt;
+        &lt;h2&gt;#appLauncherText('applauncher.user.recommended')&lt;/h2&gt;
+        &lt;div class="app-launcher-block app-launcher-bar" data-app-launcher-block="all" data-app-launcher-actions="true" data-app-launcher-user="true" data-app-launcher-labels="$escapetool.xml($jsontool.serialize($appLauncherLabels))"&gt;
+          &lt;ul class="app-launcher-cards"&gt;&lt;/ul&gt;
+        &lt;/div&gt;
+      &lt;/section&gt;
+    #end
+    #foreach ($appLauncherCategory in $appLauncherDisplayed)
+      &lt;section class="app-launcher-page-category" data-app-launcher-category="$escapetool.xml($appLauncherCategory.id())"&gt;
+        &lt;h2&gt;$escapetool.xml($appLauncherCategory.label())&lt;/h2&gt;
+        &lt;div class="app-launcher-block app-launcher-bar" data-app-launcher-block="all" data-app-launcher-actions="true"#if ($appLauncherUser) data-app-launcher-user="true"#end data-app-launcher-labels="$escapetool.xml($jsontool.serialize($appLauncherLabels))"&gt;
+          &lt;ul class="app-launcher-cards"&gt;
+            #foreach ($appLauncherShortcut in $appLauncherByCategory.get($appLauncherCategory.id()))
+              #appLauncherCard($appLauncherShortcut)
+            #end
+          &lt;/ul&gt;
+        &lt;/div&gt;
+      &lt;/section&gt;
+    #end
+  &lt;/div&gt;
+&lt;/div&gt;
+{{/html}}
+#end
+{{/velocity}}</content>
+</xwikidoc>

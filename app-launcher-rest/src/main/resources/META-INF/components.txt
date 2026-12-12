@@ -1,0 +1,4 @@
+org.xwiki.contrib.applauncher.internal.rest.CategoriesResource
+org.xwiki.contrib.applauncher.internal.rest.FavoritesResource
+org.xwiki.contrib.applauncher.internal.rest.ShortcutsResource
+org.xwiki.contrib.applauncher.internal.rest.SuggestionsResource
