@@ -179,7 +179,7 @@
           &lt;/select&gt;
         &lt;/dd&gt;
         &lt;dt&gt;&lt;label for="app-launcher-url"&gt;#appLauncherMessage('form.url')&lt;/label&gt;&lt;/dt&gt;
-        &lt;dd&gt;&lt;input type="url" id="app-launcher-url" name="url" required maxlength="2048"
+        &lt;dd&gt;&lt;input type="url" id="app-launcher-url" class="form-control" name="url" required maxlength="2048"
           placeholder="https://" value="$!escapetool.xml($values.url)"/&gt;&lt;/dd&gt;
         &lt;dt&gt;
           &lt;label for="app-launcher-logo"&gt;#appLauncherMessage('form.logo')&lt;/label&gt;
@@ -377,14 +377,17 @@ $services.localization.render('applauncher.administration.labels.hint')
 #else
   #set ($appLauncherNewDuration = $appLauncherAdmin.getNewDuration())
 #end
+## The same limit as the one checked by the server.
+#set ($appLauncherMaxDuration = 365)
 &lt;form method="post" action="$escapetool.xml("${appLauncherListURL}&amp;appLauncherForm=settings")" class="xform app-launcher-admin-form"&gt;
   &lt;input type="hidden" name="form_token" value="$!escapetool.xml($services.csrf.token)"/&gt;
   &lt;dl&gt;
     &lt;dt&gt;
       &lt;label for="app-launcher-new-duration"&gt;#appLauncherMessage('settings.newDuration')&lt;/label&gt;
-      &lt;span class="xHint"&gt;#appLauncherMessage('settings.newDuration.hint')&lt;/span&gt;
+      &lt;span class="xHint"&gt;$escapetool.xml($services.localization.render('applauncher.administration.settings.newDuration.hint',
+        [$appLauncherMaxDuration]))&lt;/span&gt;
     &lt;/dt&gt;
-    &lt;dd&gt;&lt;input type="number" id="app-launcher-new-duration" name="newDuration" required min="0" max="365" step="1"
+    &lt;dd&gt;&lt;input type="number" id="app-launcher-new-duration" name="newDuration" required min="0" max="$appLauncherMaxDuration" step="1"
       value="$!escapetool.xml($appLauncherNewDuration)"/&gt;&lt;/dd&gt;
   &lt;/dl&gt;
   &lt;p&gt;&lt;button type="submit" class="btn btn-primary"&gt;#appLauncherMessage('settings.save')&lt;/button&gt;&lt;/p&gt;

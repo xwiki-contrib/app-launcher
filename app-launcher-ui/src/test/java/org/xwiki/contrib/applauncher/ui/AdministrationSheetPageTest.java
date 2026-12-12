@@ -154,6 +154,8 @@ class AdministrationSheetPageTest extends PageTest
         assertEquals("secret\"token", form.selectFirst("input[name=form_token]").attr("value"));
         Element id = form.selectFirst("#app-launcher-id");
         assertEquals("id", id.attr("name"));
+        // The skin does not style the URL fields by itself.
+        assertTrue(form.selectFirst("#app-launcher-url").hasClass("form-control"));
         assertFalse(id.hasAttr("readonly"));
         // Archived categories are not proposed for a new shortcut.
         assertEquals(List.of("", "dev"), form.select("#app-launcher-category option").eachAttr("value"));
@@ -317,6 +319,19 @@ class AdministrationSheetPageTest extends PageTest
         assertEquals("365", input.attr("max"));
         assertEquals("secret\"token", input.closest("form").selectFirst("input[name=form_token]").attr("value"));
         assertTrue(input.closest("form").attr("action").contains("appLauncherForm=settings"));
+    }
+
+    /**
+     * Regression test: the hint of the duration was displayed with its {@code {0}} placeholder.
+     */
+    @Test
+    void settingsHintGivesTheMaximumDuration() throws Exception
+    {
+        Document document = renderHTMLPage(SHEET);
+
+        Element input = document.getElementById("app-launcher-new-duration");
+        assertEquals("applauncher.administration.settings.newDuration.hint [365]",
+            input.closest("dl").selectFirst(".xHint").text());
     }
 
     @Test
