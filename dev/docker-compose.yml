@@ -17,7 +17,7 @@ services:
       # Local Maven repository, to install the development version from the Extension Manager
       - ~/.m2/repository:/root/.m2/repository:ro
   db:
-    image: postgres:17
+    image: postgres:19
     environment:
       POSTGRES_USER: xwiki
       POSTGRES_PASSWORD: xwiki
